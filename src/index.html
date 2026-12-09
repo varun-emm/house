@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>House Blostron</title>
+<meta name="claude:search" content="House Blostron is a 3D medieval fantasy city builder and strategy game. The player grows a small river village called Tuskwater: placing farms, homes, walls and levees, answering raven letters from rival houses, fighting a raid and surviving a yearly flood. Low-poly river valley with elephants, touch controls for phones. Similar to Tropico and Age of Empires.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Grenze:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a game, warm and a little grim
+   IDEA palm-leaf manuscripts and indigo banner cloth laid over a living valley
+   PICTURE the valley itself, full screen
+   COLOUR leaf #e9d6a1, ink #251f52, indigo #312b85, gold #f2b632, vermilion #b5371f
+   TYPE Grenze Gotisch for names, Grenze for everything else
+   LAYOUT leaf strip on top, cloth dock at the bottom, sheets rise from the dock */
+:root{color-scheme:light;--leaf:#ecdba9;--leaf2:#dfc98d;--ink:#251f52;--soft:#5b5170;--ind:#312b85;--ind2:#241f66;--gold:#f2b632;--red:#b5371f;--grn:#3f7a35;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:max(8px,env(safe-area-inset-left,0px));--r:max(8px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#9fc4b4;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+body{font:500 17px/1.35 Grenze,Georgia,serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation;text-align:inherit}
+button:disabled{cursor:default}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2{font-family:"Grenze Gotisch",Grenze,serif;font-weight:700;line-height:1;margin:0;letter-spacing:.005em}h3{font-size:17px;font-weight:700;margin:16px 0 4px}p{margin:0}small{font-size:14px;line-height:1.2}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.i{width:18px;height:18px;flex:none;vertical-align:-3px}.sig{width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="The valley of Tuskwater"></canvas>
+
+<style>
+#title{position:fixed;inset:0;display:grid;justify-items:center;align-content:space-between;padding:0 20px calc(28px + var(--b));background:linear-gradient(#17134a66,#17134a00 45%,#17134acc);transition:opacity .8s;z-index:20}
+#title.gone{opacity:0;pointer-events:none}
+.hang{width:min(64vw,270px);background:var(--ind);color:#fff;padding:calc(26px + var(--t)) 22px 78px;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 46px),0 100%);display:grid;justify-items:center;gap:8px;box-shadow:inset 8px 0 0 var(--ind2),inset -8px 0 0 var(--ind2),inset 12px 0 0 var(--gold),inset -12px 0 0 var(--gold)}
+.hang .sig{width:min(36vw,150px,20vh);height:auto}.hang h1{font-size:clamp(36px,10.5vw,50px);text-align:center;text-wrap:balance}.hang p{font-size:17px;color:#e7e2ff;text-align:center}
+#menu{display:grid;gap:10px;width:min(100%,320px)}#menu button{height:56px;border-radius:6px;text-align:center;font-size:21px;font-weight:700;background:var(--leaf);color:var(--ink)}#menu button.main{background:var(--gold)}#menu button:active{filter:brightness(.93)}
+#wait{color:#fff;font-size:20px;text-shadow:0 1px 6px #17134a}
+@media(max-height:560px){.hang{padding-bottom:56px;gap:2px}.hang h1{font-size:30px}#menu{grid-auto-flow:column;width:min(100%,460px)}}
+</style>
+<div id="title"><div class="hang"><svg class="sig s-blostron" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-blostron"/></svg><h1>House Blostron</h1><p>We carry the weight</p></div>
+<p id="wait">Waking the valley…</p><div id="menu" hidden><button id="cont" class="main" data-a="begin" hidden>Return to Tuskwater</button><button id="newb" data-a="fresh">Take your seat</button></div></div>
+
+<style>
+#hud>*{position:fixed;z-index:5}
+#top{top:calc(6px + var(--t));left:var(--l);right:var(--r);max-width:640px;margin-inline:auto;background:var(--leaf);border-radius:10px;padding:5px 6px 4px;box-shadow:0 2px 0 #b89c57,0 5px 14px #17134a40}
+#top .a{display:flex;align-items:center;gap:8px}
+#crest{width:46px;height:46px;background:var(--ind);border-radius:7px;padding:4px;flex:none}
+#when{flex:1;line-height:1.1}#when b{font:700 24px/1 "Grenze Gotisch",Grenze,serif;display:block}#when span{font-size:15px;color:var(--soft)}
+#when u{display:block;height:5px;background:#cdb679;border-radius:3px;margin-top:3px;overflow:hidden;text-decoration:none}#sbar{display:block;height:100%;background:var(--ind);width:0}
+.sq{width:44px;height:44px;border-radius:7px;background:var(--leaf2);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}.sq:active{filter:brightness(.92)}.sq[aria-pressed=true]{background:var(--ind);color:#fff}#spd[data-p="1"]{opacity:.45}
+#res{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:2px 4px;margin-top:3px;width:100%;border-top:1px solid #c9b173;padding-top:3px}
+#res span{display:flex;align-items:center;gap:3px;font-weight:700;font-size:16px;justify-content:center;white-space:nowrap;font-variant-numeric:lining-nums;min-height:24px;border-radius:5px;padding:0 3px}
+#res [data-s=warn]{background:#f4b24a}#res [data-s=bad]{background:var(--red);color:#fff}
+#goal{top:calc(98px + var(--t));left:var(--l);max-width:calc(100% - 84px);background:var(--ind);color:#fff;border-radius:8px;padding:7px 12px;display:flex;gap:8px;align-items:center;min-height:44px;font-size:16px;line-height:1.15;box-shadow:0 4px 12px #17134a40}#goal .i{color:var(--gold)}#gnum{color:var(--gold);font-weight:700}
+#raven{top:calc(98px + var(--t));right:var(--r);width:60px;height:60px;border-radius:50%;background:var(--leaf);border:3px solid var(--red);padding:9px;animation:hop 1.6s infinite}#raven::after{content:"";position:absolute;right:-2px;top:-2px;width:16px;height:16px;border-radius:50%;background:var(--red)}
+@keyframes hop{0%,60%,100%{transform:none}70%{transform:translateY(-9px)}80%{transform:none}88%{transform:translateY(-4px)}}
+#raid{top:calc(150px + var(--t));left:var(--l);background:var(--red);color:#fff;border-radius:8px;padding:6px 6px 6px 12px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-weight:600;max-width:calc(100% - 84px)}#raid button{background:#fff;color:var(--red);border-radius:6px;height:40px;padding:0 12px;font-weight:700;font-size:16px}
+#toasts{left:var(--l);bottom:calc(104px + var(--b));display:grid;gap:5px;justify-items:start;pointer-events:none;max-width:min(88%,460px);z-index:7}
+.toast{background:#1d1848ee;color:#fff;border-radius:7px;padding:7px 12px;font-size:16px;line-height:1.25;animation:rise .25s;transition:opacity .4s;border-left:0}.toast.good{background:#2f6630f0}.toast.bad{background:#a0301bf2}.toast.out{opacity:0}
+@keyframes rise{from{transform:translateY(10px);opacity:0}}
+body.sheeted #toasts{bottom:auto;top:calc(160px + var(--t))}
+#dock{left:0;right:0;bottom:0;background:var(--ind);padding:8px var(--r) calc(8px + var(--b)) var(--l);display:flex;justify-content:center;gap:6px}
+#dock::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:11px;background:conic-gradient(from 135deg at 50% 0,transparent 90deg,var(--ind) 0) 0 0/22px 11px;transform:scaleY(1)}
+#dock::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--gold)}
+#dock button{flex:1;max-width:130px;height:60px;border-radius:8px;color:#fff;display:grid;justify-items:center;align-content:center;gap:2px;font-size:16px;font-weight:600}#dock .i{width:27px;height:27px}#dock button:active{background:var(--ind2)}#dock [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#sheet{left:0;right:0;bottom:calc(76px + var(--b));margin-inline:auto;max-width:640px;background:var(--leaf);border-radius:14px 14px 0 0;max-height:min(58vh,520px);display:flex;flex-direction:column;box-shadow:0 -6px 24px #17134a55;animation:up .18s;z-index:6}
+@keyframes up{from{transform:translateY(24px);opacity:.4}}
+#sheet header{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:12px 10px 6px 18px;border-bottom:1px solid #c9b173;flex:none}#sheet header h2{font-size:29px}#sheet header p{font-size:16px;color:var(--soft);margin-top:2px;line-height:1.2}
+.x{width:44px;height:44px;border-radius:7px;display:grid;place-items:center;flex:none;background:var(--leaf2)}
+.tabs{align-items:center!important;padding-top:8px!important}.tabs [role=tablist]{display:flex;gap:4px}.tabs [role=tab]{height:44px;padding:0 15px;border-radius:7px;font-weight:700;font-size:18px}.tabs [aria-selected=true]{background:var(--ind);color:#fff}
+.cards{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 14px;scroll-snap-type:x proximity;scroll-padding:14px;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+.card{flex:none;width:136px;background:#f7ecca;border-radius:9px;padding:4px 10px 10px;scroll-snap-align:start;display:flex;flex-direction:column;gap:3px;border:1px solid #d3bd80}.card img{width:100%;height:84px;object-fit:contain;pointer-events:none}.card b{font-size:18px;line-height:1.05}.card small{color:var(--soft);line-height:1.18;margin-top:2px}.card.poor img{opacity:.5}.card:active{background:#fff4d2}
+.pr{display:inline-flex;align-items:center;gap:2px;font-weight:700;margin-right:7px;font-size:16px}.pr.no{color:var(--red)}
+.body{overflow-y:auto;padding:8px 18px 18px;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:32px;border-bottom:1px solid #d6c389}.row b{white-space:nowrap}.row small{display:block;color:var(--soft)}.neg{color:var(--red)}.pos{color:var(--grn)}
+.meter{display:block;height:9px;border-radius:5px;background:#cdb679;overflow:hidden;margin:5px 0}.meter i{display:block;height:100%;background:var(--grn)}.meter.bad i{background:var(--red)}
+.seg{display:flex;background:var(--leaf2);border-radius:8px;padding:3px}.seg button{flex:1;height:44px;border-radius:6px;text-align:center;font-weight:700}.seg [aria-pressed=true]{background:var(--ind);color:#fff}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+.go{min-height:54px;border-radius:8px;background:var(--ind);color:#fff;padding:7px 14px;display:grid;align-content:center;width:100%}.go b{font-size:18px;line-height:1.1}.go small,.go span{font-size:15px;opacity:.95}.go .pr.no{color:#ffb9a6}.go.alt{background:var(--leaf2);color:var(--ink)}.go.war{background:var(--red);margin-top:8px}.go:disabled{opacity:.5}.go:active:not(:disabled){filter:brightness(1.12)}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}.three .go{padding:7px 8px}
+.hint{color:var(--soft);font-size:16px;margin-top:12px;line-height:1.3}
+.step{display:flex;align-items:center;gap:10px;padding:4px 0}.step button{width:44px;height:44px;border-radius:7px;background:var(--leaf2);display:grid;place-items:center}.step b{min-width:46px;text-align:center}
+.rk{font-weight:700;white-space:nowrap}.r0{color:var(--grn)}.r1{color:#93590a}.r2{color:#1c5c93}
+.house{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #d6c389}.house>div{flex:1}.house em{float:right;font-style:normal;color:var(--soft)}.house p{font-size:16px;line-height:1.2;color:var(--soft)}
+.seal{width:54px;height:54px;border-radius:50%;padding:9px;flex:none;display:block;background:var(--ind)}.h-vesk{background:#4b6b7d}.h-dorrick{background:#7a3a24}.h-sillane{background:#1b756f}.h-crown{background:#6d5a1c}
+.rel{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red),#cdb679 45%,#cdb679 55%,var(--grn));position:relative;margin-top:8px}.rel i{position:absolute;top:-4px;width:8px;height:16px;border-radius:3px;background:var(--ink);transform:translateX(-4px)}
+.sw{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;min-height:60px;border-bottom:1px solid #d6c389;padding:6px 0}.sw b{display:block;font-size:18px}.sw small{color:var(--soft);display:block}.sw i{width:56px;height:32px;border-radius:16px;background:#c3ad70;position:relative;flex:none;transition:background .15s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true] i{background:var(--ind)}.sw[aria-checked=true] i::after{transform:translateX(24px)}
+#place{left:0;right:0;bottom:0;background:var(--leaf);padding:10px var(--r) calc(12px + var(--b)) var(--l);display:flex;gap:12px;align-items:center;justify-content:center;border-top:5px solid var(--grn);z-index:6}#place[data-k=warn]{border-color:#e07b1a}#place[data-k=no]{border-color:var(--red)}
+#place div{flex:1;max-width:440px}#place b{font-size:20px;line-height:1.1;display:flex;flex-wrap:wrap;gap:2px 10px}#place small{font-size:16px;color:var(--soft);display:block;min-height:20px}#place[data-k=no] small{color:var(--red);font-weight:600}#place[data-k=warn] small{color:#93500a;font-weight:600}
+.yes,.nox{width:64px;height:58px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--leaf2)}.yes{background:var(--grn);color:#fff}.yes .i,.nox .i{width:28px;height:28px}.yes:disabled{background:#a7a07f}
+body.bare #hud>*:not(#top):not(#place):not(#raven):not(#raid):not(#toasts){display:none!important}body.bare #top{background:none;box-shadow:none;right:auto;margin:0;padding:0}body.bare #top>*:not(.a),body.bare #top .a>*:not(#crest){display:none}
+@media(min-width:760px){#goal{top:calc(98px + var(--t));left:max(8px,calc(50% - 320px))}#raid{left:max(8px,calc(50% - 320px))}#raven{right:max(8px,calc(50% - 320px))}.card{width:150px}}
+@media(max-width:390px){#res span{font-size:15px;gap:2px;padding:0 1px}#res .i{width:16px;height:16px}}
+@media(max-height:500px){#sheet{max-height:calc(100vh - 140px - var(--b))}#dock button{height:48px}#dock .i{width:22px;height:22px}#sheet{bottom:calc(64px + var(--b))}.card img{height:60px}.card small{display:none}}
+</style>
+<div id="hud" hidden>
+<div id="top"><div class="a"><button id="crest" data-a="town" aria-label="Your town">__SIG__</button><div id="when"><b id="season">Sowing</b><span id="date"></span><u><i id="sbar"></i></u></div><button class="sq" id="pauseb" data-a="pause" aria-label="Pause"></button><button class="sq" id="spd" data-a="speed" aria-label="Change speed"><span id="spdn">1×</span></button><button class="sq" data-a="gear" aria-label="Settings"><svg class="i" style="width:24px;height:24px"><use href="#i-gear"/></svg></button></div>
+<button id="res" data-a="town" aria-label="Stores and mood"><span id="c-food"><svg class="i"><use href="#i-food"/></svg><i id="r-food" style="font-style:normal">0</i></span><span><svg class="i"><use href="#i-timber"/></svg><i id="r-timber" style="font-style:normal">0</i></span><span><svg class="i"><use href="#i-stone"/></svg><i id="r-stone" style="font-style:normal">0</i></span><span><svg class="i"><use href="#i-coin"/></svg><i id="r-coin" style="font-style:normal">0</i></span><span id="c-pop"><svg class="i"><use href="#i-pop"/></svg><i id="r-pop" style="font-style:normal">0</i></span><span id="c-mood"><svg class="i"><use href="#i-mood"/></svg><i id="r-mood" style="font-style:normal">0</i></span></button></div>
+<button id="goal" data-a="goal"><svg class="i"><use href="#i-goal"/></svg><span id="gtext"></span><span id="gnum"></span></button>
+<button id="raven" data-a="raven" aria-label="A raven has come" hidden><svg class="sig" viewBox="0 0 100 100"><use href="#i-raven"/></svg></button>
+<div id="raid" hidden><span id="raidn"></span><button data-a="banner">Banner</button><button id="eleb" data-a="eleout">Elephants</button></div>
+<div id="toasts" aria-live="polite"></div>
+<section id="sheet" hidden></section>
+<nav id="dock"><button id="d-build" data-a="build"><svg class="i"><use href="#i-build"/></svg>Build</button><button id="d-army" data-a="army"><svg class="i"><use href="#i-army"/></svg>Guard</button><button id="d-houses" data-a="houses"><svg class="i"><use href="#i-houses"/></svg>Houses</button><button id="floodb" data-a="flood"><svg class="i"><use href="#i-flood"/></svg>Flood map</button></nav>
+<div id="place" hidden></div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:#17134a99;z-index:30;display:grid;place-items:center;padding:calc(14px + var(--t)) 16px calc(14px + var(--b))}
+.leaf{background:var(--leaf);border-radius:14px;width:min(100%,470px);max-height:100%;overflow-y:auto;padding:20px 20px 18px;box-shadow:0 5px 0 #b89c57,0 20px 50px #0008;animation:rise .2s}
+.from{display:flex;gap:12px;align-items:center;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #c9b173}.from b{display:block;font-size:19px;line-height:1.1}.from small{color:var(--soft);font-size:16px}
+.leaf h2{font-size:34px;margin-bottom:10px}.leaf p{font-size:19px;line-height:1.36;margin-bottom:10px}
+.ans{display:grid;gap:8px;margin-top:14px}.ans button{min-height:54px;border-radius:8px;background:var(--ind);color:#fff;padding:8px 14px;display:grid;align-content:center}.ans b{font-size:19px;line-height:1.1}.ans small{font-size:16px;color:#dcd7ff;margin-top:2px}.ans button:disabled{background:#8d8674}.ans button:disabled small{color:#fff}.ans button:active:not(:disabled){background:var(--ind2)}
+.leaf.big{text-align:center;padding-top:0}.leaf.big .ans button{text-align:center;background:var(--gold);color:var(--ink)}.cloth{width:150px;margin:0 auto 14px;background:var(--ind);padding:16px 18px 46px;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 28px),0 100%)}
+</style>
+<div id="modal" hidden></div>
+
+__SVG__
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+'use strict';
+__JS__
+}
+</script>
+</body></html>
