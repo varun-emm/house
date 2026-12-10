@@ -7,36 +7,26 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------- squads ----------
-// bat = skill 0..1, pow = hitting power, bowl.k: fast | off | sla (left-arm spin) | lws (left-arm wrist spin)
-const P = (n, s, num, bat, pow, hand, look, bowl) => ({ n, s, num, bat, pow, hand, look, bowl });
-const TEAMS = {
-  CSK: { id: 'CSK', name: 'Chennai Super Kings', short: 'Chennai', main: '#ffe234', dark: '#b98a00', ink: '#1a1500', accent: '#1f4f3a', trim: '#e2483a', pants: '#ffd92b', wk: 6, cap: 2, players: [
-    P('Sanju Samson', 'SAMSON', '', .84, .96, 'R', { skin: 3, beard: 1 }),
-    P('Ayush Mhatre', 'MHATRE', '', .76, .9, 'R', { skin: 2, beard: 0 }),
-    P('Ruturaj Gaikwad', 'GAIKWAD', '31', .86, .88, 'R', { skin: 2, beard: 1 }),
-    P('Dewald Brevis', 'BREVIS', '', .82, 1.06, 'R', { skin: 0, beard: 0, hair: 1 }),
-    P('Shivam Dube', 'DUBE', '25', .78, 1.1, 'L', { skin: 2, beard: 1 }, { k: 'fast', hand: 'R', kmh: 128, acc: .6 }),
-    P('Prashant Veer', 'VEER', '', .66, .92, 'L', { skin: 3, beard: 1 }, { k: 'sla', hand: 'L', kmh: 88, acc: .68 }),
-    P('MS Dhoni', 'DHONI', '7', .78, 1.06, 'R', { skin: 3, beard: 1, grey: 1 }),
-    P('Jamie Overton', 'OVERTON', '', .6, 1.0, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'R', kmh: 142, acc: .7 }),
-    P('Noor Ahmad', 'NOOR', '', .34, .7, 'R', { skin: 1, beard: 1 }, { k: 'lws', hand: 'L', kmh: 90, acc: .84 }),
-    P('Matt Henry', 'HENRY', '', .36, .75, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'R', kmh: 139, acc: .8 }),
-    P('Khaleel Ahmed', 'KHALEEL', '', .22, .6, 'R', { skin: 2, beard: 1 }, { k: 'fast', hand: 'L', kmh: 138, acc: .76 }),
-  ]},
-  MI: { id: 'MI', name: 'Mumbai Indians', short: 'Mumbai', main: '#0f5fc4', dark: '#073a80', ink: '#ffffff', accent: '#f2f5fb', trim: '#ff7a4d', pants: '#0d55b0', wk: 1, cap: 4, players: [
-    P('Rohit Sharma', 'ROHIT', '45', .85, 1.02, 'R', { skin: 2, beard: 1 }),
-    P('Quinton de Kock', 'DE KOCK', '', .82, .98, 'L', { skin: 0, beard: 0, hair: 1 }),
-    P('Suryakumar Yadav', 'SURYA', '63', .88, 1.02, 'R', { skin: 3, beard: 1 }),
-    P('Tilak Varma', 'TILAK', '', .83, .96, 'L', { skin: 3, beard: 1 }),
-    P('Hardik Pandya', 'HARDIK', '33', .79, 1.1, 'R', { skin: 3, beard: 1 }, { k: 'fast', hand: 'R', kmh: 136, acc: .72 }),
-    P('Will Jacks', 'JACKS', '', .78, 1.02, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'off', hand: 'R', kmh: 89, acc: .62 }),
-    P('Naman Dhir', 'DHIR', '', .68, .94, 'R', { skin: 2, beard: 1 }),
-    P('Mitchell Santner', 'SANTNER', '', .62, .88, 'L', { skin: 0, beard: 0, hair: 1 }, { k: 'sla', hand: 'L', kmh: 87, acc: .85 }),
-    P('Deepak Chahar', 'CHAHAR', '', .5, .85, 'R', { skin: 2, beard: 1 }, { k: 'fast', hand: 'R', kmh: 132, acc: .74 }),
-    P('Trent Boult', 'BOULT', '18', .3, .7, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'L', kmh: 138, acc: .82 }),
-    P('Jasprit Bumrah', 'BUMRAH', '93', .2, .6, 'R', { skin: 3, beard: 1 }, { k: 'fast', hand: 'R', kmh: 142, acc: .95 }),
-  ]}
-};
+const data = typeof TEAMDATA !== 'undefined' ? { TEAMDATA, PL, IDS } : require('./data.js');
+const TEAMS = data.TEAMDATA, DB = data.PL, ALL = data.IDS;
+// put eleven players (by id) on the field for a team, in batting order
+function setXI(t, ids) {
+  const T = TEAMS[t], ps = ids.map(x => DB[x]).slice().sort((a, b) => a.pos - b.pos || b.bat - a.bat); T.players = ps;
+  const score = p => p.role === 'W' ? 2 + p.ovr / 100 : p.role === 'K' ? 1 + p.ovr / 100 : 0; T.wk = ps.reduce((w, p, i) => score(p) > score(ps[w]) ? i : w, 0);
+  if (!score(ps[T.wk])) T.wk = ps.findIndex(p => !p.bowl) < 0 ? 0 : ps.findIndex(p => !p.bowl);
+  const c = ps.findIndex(p => p.pid === T.capP); T.cap = c >= 0 ? c : ps.reduce((w, p, i) => p.ovr > ps[w].ovr ? i : w, 0); return ps.map(p => p.pid);
+}
+const canBowl = p => p.bowl && p.bowl.acc >= .44, isKeeper = p => p.role === 'W' || p.role === 'K';
+const xiProblem = ids => { const ps = ids.map(x => DB[x]), os = ps.filter(p => p.os).length; return ps.length !== 11 ? `Pick 11 players, you have ${ps.length}` : os > 4 ? `Only 4 overseas players allowed, you have ${os}` : !ps.some(isKeeper) ? 'You need a wicketkeeper' : ps.filter(canBowl).length < 5 ? 'You need at least 5 bowlers' : ''; };
+// strongest legal eleven from a squad
+function autoXI(ids) {
+  const ps = ids.map(x => DB[x]), bat = p => p.bat * 70 + p.pow * 22, bowl = p => p.bowl ? p.bowl.acc * 80 + (p.bowl.k === 'fast' ? (p.bowl.kmh - 130) * .5 : 2) : 0, wB = [1, 1, 1, 1, 1, .9, .7, .5, .3, .2, .1], wO = [1.15, 1.15, 1.1, 1.1, 1, .55, .2]; let best = null;
+  const val = c => { const b = c.map(bat).sort((x, y) => y - x), o = c.map(bowl).sort((x, y) => y - x); let s = 0; for (let i = 0; i < 11; i++) s += b[i] * wB[i]; for (let i = 0; i < 7; i++) s += o[i] * wO[i]; const os = c.filter(p => p.os).length, nb = c.filter(canBowl).length; if (os > 4) s -= (os - 4) * 200; if (!c.some(isKeeper)) s -= 200; if (nb < 5) s -= (5 - nb) * 120; return s; };
+  // hill climb from a few starts: quick even with a big squad
+  for (let t = 0; t < 4; t++) { let c = ps.slice().sort((a, b) => (t ? Math.random() - .5 : b.ovr - a.ovr)).slice(0, 11), v = val(c), up = true; while (up) { up = false; for (const p of ps) if (!c.includes(p)) for (let i = 0; i < 11; i++) { const d = c.slice(); d[i] = p; const w = val(d); if (w > v + .01) { c = d; v = w; up = true; break; } } } if (!best || v > best.v) best = { c, v }; }
+  return best.c.map(p => p.pid);
+}
+for (const t of ALL) setXI(t, TEAMS[t].first);
 const bowlersOf = t => TEAMS[t].players.map((p, i) => p.bowl ? i : -1).filter(i => i >= 0);
 const isSpin = b => b.k !== 'fast';
 
@@ -52,9 +42,9 @@ function deliveries(bowl, batSide) {
     { id: 'slow', n: 'Slower', sp: .74, swing: 0, turn: 0, d: .3 },
   ];
   // natural turn direction in world x: off spin (right arm) turns +x -> the right-hander's leg side is -x, so it turns toward -x
-  const dir = bowl.k === 'off' ? -1 : bowl.k === 'sla' ? 1 : -1;
-  const nm = { off: ['Off break', 'Carrom'], sla: ['Orthodox', 'Arm ball'], lws: ['Wrist spin', 'Wrong one'] }[bowl.k];
-  const big = (bowl.k === 'lws' ? 1.15 : 1) * (env.dew ? .6 : 1);
+  const dir = bowl.k === 'off' || bowl.k === 'lws' ? -1 : 1;
+  const nm = { off: ['Off break', 'Carrom'], sla: ['Orthodox', 'Arm ball'], lws: ['Wrist spin', 'Wrong one'], leg: ['Leg break', 'Googly'] }[bowl.k];
+  const big = (bowl.k === 'lws' || bowl.k === 'leg' ? 1.15 : 1) * (env.dew ? .6 : 1);
   return [
     { id: 'stock', n: nm[0], sp: 1, swing: 0, turn: 2.1 * dir * big, d: .16 },
     { id: 'other', n: nm[1], sp: 1.02, swing: 0, turn: (bowl.k === 'sla' ? -.35 : -1.8) * dir * big, d: .24 },
@@ -250,38 +240,38 @@ function aiBat(ball, ctx) {
 function newInnings(bat, bowl) {
   return { bat, bowl, runs: 0, wk: 0, balls: 0, extras: 0, b: TEAMS[bat].players.map(() => ({ r: 0, b: 0, f: 0, s: 0, out: null, in: false })), bw: {}, st: 0, ns: 1, next: 2, over: [], bowler: -1, prev: -1, freehit: false, hist: [], fow: [] };
 }
-function newMatch({ you, overs = 5 }) { return { you, ai: you === 'CSK' ? 'MI' : 'CSK', overs, pw: dealPowers(overs), inns: [], cur: -1, target: null, done: null }; }
+function newMatch({ you, a, b, overs = 5 }) { return { you: you || null, ai: you ? (you === a ? b : a) : null, a, b, overs, xi: { [a]: TEAMS[a].players.map(p => p.pid), [b]: TEAMS[b].players.map(p => p.pid) }, pw: you ? dealPowers([a, b], overs) : [], inns: [], cur: -1, target: null, done: null }; }
+// after loading a saved match, put its players back on the field
+const restore = m => { for (const t in m.xi) { TEAMS[t].players = m.xi[t].map(x => DB[x]); const ids = m.xi[t]; setXI(t, ids); } };
+// a whole match played by the computer
+function simMatch(a, b, overs, set, you) { const m = newMatch({ you, a, b, overs }); const first = Math.random() < .5 ? a : b; startInnings(m, first); while (!inningsOver(m)) simBall(m, set); startInnings(m, inn(m).bowl); while (!inningsOver(m)) simBall(m, set); return m; }
 const inn = m => m.inns[m.cur];
-function startInnings(m, bat) { const bowl = bat === 'CSK' ? 'MI' : 'CSK'; m.inns.push(newInnings(bat, bowl)); m.cur = m.inns.length - 1; const i = inn(m); i.b[0].in = i.b[1].in = true; if (m.cur === 1) m.target = m.inns[0].runs + 1; }
+function startInnings(m, bat) { const bowl = bat === m.a ? m.b : m.a; m.inns.push(newInnings(bat, bowl)); m.cur = m.inns.length - 1; const i = inn(m); i.b[0].in = i.b[1].in = true; if (m.cur === 1) m.target = m.inns[0].runs + 1; }
 function setBowler(m, idx) { const i = inn(m); i.bowler = idx; if (!i.bw[idx]) i.bw[idx] = { b: 0, r: 0, w: 0 }; }
 const bowlerOptions = m => { const i = inn(m), all = bowlersOf(i.bowl).filter(x => x !== i.prev), ok = all.filter(x => !(i.bw[x] && i.bw[x].b >= 6 * Math.ceil(m.overs / 5))); return ok.length ? ok : all; };
-const nick = p => p.s === 'DE KOCK' ? 'de Kock' : p.s[0] + p.s.slice(1).toLowerCase();
+const nick = p => p.s === 'DE KOCK' ? 'de Kock' : p.s === 'KL RAHUL' ? 'Rahul' : p.s.split(' ').map(w => w.length < 2 ? w : w[0] + w.slice(1).toLowerCase()).join(' ');
 const par = m => m.overs >= 20 ? 1.4 : m.overs >= 10 ? 1.55 : 1.75, care = m => m.overs >= 20 ? .72 : m.overs >= 10 ? .84 : 1;
 const inningsOver = m => { const i = inn(m); return i.wk >= 10 || i.balls >= m.overs * 6 || (m.target != null && m.cur === 1 && i.runs >= m.target); };
 // ---------- powers: one use each, a few dealt out per match ----------
 const POWERS = {
-  heli: { n: 'Helicopter', team: 'CSK', who: 6, t: 'bat', d: 'Six, out of the stadium' },
-  stand: { n: 'Stand Breaker', team: 'CSK', who: 4, t: 'bat', d: 'Flat six that smashes an ad board' },
-  ghost: { n: 'Ghost Ball', team: 'CSK', who: 8, t: 'bowl', d: 'Splits in two, one is fake' },
-  toe: { n: 'Toe Crusher', team: 'CSK', who: 9, t: 'bowl', d: 'Yorker that trips the batter over' },
-  moon: { n: 'Moonshot', team: 'MI', who: 0, t: 'bat', d: 'Six, out of the stadium' },
-  s360: { n: '360', team: 'MI', who: 2, t: 'bat', d: 'Finds a gap in any direction' },
-  leg: { n: 'Leg Breaker', team: 'MI', who: 10, t: 'bowl', d: 'Yorker that takes the legs out' },
-  face: { n: 'Face Bouncer', team: 'MI', who: 4, t: 'bowl', d: 'Into the grille, batter sees stars' },
+  heli: { n: 'Helicopter', t: 'bat', d: 'Six, out of the stadium' }, moon: { n: 'Moonshot', t: 'bat', d: 'Six, out of the stadium' },
+  stand: { n: 'Stand Breaker', t: 'bat', d: 'Flat six that smashes an ad board' }, s360: { n: '360', t: 'bat', d: 'Finds a gap in any direction' },
+  ghost: { n: 'Ghost Ball', t: 'bowl', d: 'Splits in two, one is fake' }, toe: { n: 'Toe Crusher', t: 'bowl', d: 'Yorker that trips the batter over' },
+  leg: { n: 'Leg Breaker', t: 'bowl', d: 'Yorker that takes the legs out' }, face: { n: 'Face Bouncer', t: 'bowl', d: 'Into the grille, batter goes down' },
 };
-function dealPowers(overs) {
-  const out = []; for (const team of ['CSK', 'MI']) { const ids = Object.keys(POWERS).filter(k => POWERS[k].team === team), bat = ids.filter(k => POWERS[k].t === 'bat'), bowl = ids.filter(k => POWERS[k].t === 'bowl'); const a = pick(bat), b = pick(bowl), rest = ids.filter(k => k !== a && k !== b); out.push(a, b); if (overs >= 20) out.push(...rest); else if (overs >= 10) out.push(pick(rest)); }
-  return out.map(id => ({ id, used: false }));
+function dealPowers(teams, overs) {
+  const out = []; for (const team of teams) { const ps = TEAMS[team].players.filter(p => p.pw), by = t => ps.filter(p => POWERS[p.pw].t === t), ch = []; for (const t of ['bat', 'bowl']) { const l = by(t); if (l.length) ch.push(pick(l)); } const rest = ps.filter(p => !ch.includes(p)).sort(() => Math.random() - .5); let want = overs >= 20 ? 4 : overs >= 10 ? 3 : 2; while (ch.length < want && rest.length) ch.push(rest.pop()); ch.slice(0, want).forEach(p => out.push({ id: p.pw, team, pid: p.pid, used: false })); }
+  return out;
 }
-function nextBat(m, i) { const left = i.b.map((b, k) => b.in ? -1 : k).filter(k => k >= 0); if (!left.length) return -1; const star = m.overs <= 5 && (m.pw || []).find(p => !p.used && POWERS[p.id].team === i.bat && POWERS[p.id].t === 'bat' && left.includes(POWERS[p.id].who)); return star ? POWERS[star.id].who : left[0]; }
+function nextBat(m, i) { const left = i.b.map((b, k) => b.in ? -1 : k).filter(k => k >= 0); if (!left.length) return -1; const ps = TEAMS[i.bat].players, star = m.overs <= 5 && (m.pw || []).find(p => !p.used && p.team === i.bat && POWERS[p.id].t === 'bat' && left.some(k => ps[k].pid === p.pid)); return star ? left.find(k => ps[k].pid === star.pid) : left[0]; }
 // ---------- one simulated ball, both sides played by the computer ----------
 function simBall(m, set) {
   env.dew = m.cur === 1; const i = inn(m); if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) setBowler(m, pick(bowlerOptions(m)));
   if (i.ovEnd) { i.over = []; i.ovEnd = false; }
-  const bt = TEAMS[i.bat].players[i.st], Q = TEAMS[i.bowl].players, bo = Q[i.bowler].bowl, side = bt.hand === 'R' ? 1 : -1, spin = isSpin(bo), mine = i.bat === m.you, lw = levelBowl(set.bowl), ballsLeft = m.overs * 6 - i.balls, need = m.target != null && m.cur === 1 ? m.target - i.runs : null, wk = TEAMS[i.bowl].wk;
-  const a = aiDelivery(bo, side, { ballsLeft, acc: mine ? lw.acc : 1 }), ball = makeBall(relOf(bo), a.target, a.kmh, a.del, spin), names = Q.map((_, k) => k).filter(k => k !== i.bowler && k !== wk);
+  const bt = TEAMS[i.bat].players[i.st], Q = TEAMS[i.bowl].players, bo = Q[i.bowler].bowl, side = bt.hand === 'R' ? 1 : -1, spin = isSpin(bo), mine = i.bat === m.you, neutral = !m.you, lw = levelBowl(neutral ? 5 : set.bowl), ballsLeft = m.overs * 6 - i.balls, need = m.target != null && m.cur === 1 ? m.target - i.runs : null, wk = TEAMS[i.bowl].wk;
+  const a = aiDelivery(bo, side, { ballsLeft, acc: mine || neutral ? lw.acc : 1 }), ball = makeBall(relOf(bo), a.target, a.kmh, a.del, spin), names = Q.map((_, k) => k).filter(k => k !== i.bowler && k !== wk);
   const fl = fieldSetup(i.runs > 11 * (i.balls / 6 + .5) ? 'defend' : 'normal', side, spin).map((p, k) => ({ ...p, react: .33, sp: 6.6, idx: names[k] })); fl.push({ x: .6, z: -6.6, react: .5, sp: 5.4, idx: i.bowler }, { x: .35 * side, z: spin ? 11.5 : 19.5, react: .28, sp: 5.6, idx: wk });
-  const act = aiBat(ball, { batter: bt, side, ballsLeft, wktsLeft: 10 - i.wk, need, hist: i.hist, skill: mine ? clamp(1.08 / lw.win, .7, 1.5) : levelBat(set.bat).skill, fielders: fl, par: par(m), care: care(m) });
+  const act = aiBat(ball, { batter: bt, side, ballsLeft, wktsLeft: 10 - i.wk, need, hist: i.hist, skill: neutral ? 1.02 : mine ? clamp(1.08 / lw.win, .7, 1.5) : levelBat(set.bat).skill, fielders: fl, par: par(m), care: care(m) });
   i.hist.push({ id: ball.del.id, z: ball.target.z, x: ball.target.x }); if (i.hist.length > 8) i.hist.shift();
   const st = i.st, bn = nick(Q[i.bowler]), O = (how, text) => ({ how, text, idx: st }); let res = { runs: 0, bat: false };
   const missed = () => ball.hitsStumps ? (rnd() < .28 ? O('lbw', `lbw b ${bn}`) : O('bowled', `b ${bn}`)) : null;
@@ -333,6 +323,6 @@ const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) });
 const levelBowl = n => ({ time: lv(n, .36, .5, .7), win: lv(n, 1.5, 1.06, .78), acc: lv(n, .6, 1, 1.3), auto: lv(n, .035, .055, .08) });
-return { env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
+return { DB, ALL, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;

@@ -1,7 +1,7 @@
 // Low-poly cricketers: generated bodies, a small skeleton, and all animation.
 const Actors = (() => {
 const T = THREE, V3 = T.Vector3, Q = T.Quaternion, PI = Math.PI;
-const SKIN = ['#f2c6a2', '#dfac82', '#c99468', '#b27c52'];
+const SKIN = ['#f2c6a2', '#dfac82', '#c99468', '#b27c52', '#8f6040', '#6d462c'];
 // bone: name, parent, rest position
 const BONES = [['hips', -1, 0, .95, 0], ['spine', 0, 0, 1.02, 0], ['head', 1, 0, 1.5, 0], ['la', 1, .245, 1.42, 0], ['lf', 3, .245, 1.14, 0], ['ra', 1, -.245, 1.42, 0], ['rf', 5, -.245, 1.14, 0], ['lt', 0, .105, .92, 0], ['ls', 7, .105, .5, 0], ['rt', 0, -.105, .92, 0], ['rs', 9, -.105, .5, 0], ['lk', 8, .105, .08, 0], ['rk', 10, -.105, .08, 0]];
 const IX = Object.fromEntries(BONES.map((b, i) => [b[0], i])), N = BONES.length;
@@ -29,12 +29,17 @@ function Builder() {
 }
 // kind: field | bowl | keep | bat | ump
 function bodyGeometry(look, kit, kind) {
-  const B = Builder(), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, csk = kit.id === 'CSK';
+  const B = Builder(), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, csk = kit.id === 'CSK';
   const shirt = (x, y, z) => {
     if (kind === 'ump') return M;
     if (y > 1.455) return K;
-    if (csk) { if (Math.abs(x) > .15 && y < 1.33) return A; return y < 1.06 ? K : M; }
-    if (Math.abs(x) > .15 && y < 1.33) return '#0a3f8c'; return y > 1.12 && y < 1.24 && z > 0 ? A : M;
+    const sideP = Math.abs(x) > .15 && y < 1.33;
+    if (st === 'side') return sideP ? A : y < 1.06 ? K : M;
+    if (st === 'hoop') return sideP ? kit.dark : y > 1.12 && y < 1.24 && z > 0 ? A : M;
+    if (st === 'sash') return Math.abs(x * .9 + (y - 1.2)) < .075 && z > 0 ? K : sideP ? A : M;
+    if (st === 'half') return y > 1.28 ? A : y < 1.06 ? K : M;
+    if (st === 'stripe') return Math.abs(x) < .06 && z > 0 ? A : sideP ? kit.dark : M;
+    return M;
   };
   // pelvis, torso
   B.tube('hips', [[.82, .15, .11], [.9, .175, .125], [1.0, .172, .12], [1.04, .165, .115]], 10, PT);
@@ -56,7 +61,7 @@ function bodyGeometry(look, kit, kind) {
     B.tube(F, [[.53, .074, .078, x], [.38, .078, .082, x, -.01], [.2, .062, .066, x], [.08, .058, .062, x]], 8, PT);
     B.tube(K2, [[.1, .055, .075, x, 0], [.055, .062, .13, x, .04], [.0, .066, .145, x, .05]], 8, (cx, cy) => cy < .03 ? '#d8dbe2' : kind === 'ump' ? '#222' : '#fafafa');
     if (kind === 'bat' || kind === 'keep') { const top = kind === 'bat' ? .66 : .56;
-      B.tube(F, [[.07, .085, .1, x, .025], [.25, .098, .108, x, .03], [.46, .104, .112, x, .035], [.56, .106, .115, x, .04], [top, .09, .1, x, .045]], 9, (cx, cy, cz) => cz < -.035 ? null : Math.abs(cy - .51) < .05 ? (csk ? '#ffe680' : '#cfe0ff') : '#f7f7f4', { cap: 2 }); for (const y of [.18, .36, .5]) B.box(F, x, y, -.01, .2, .03, .15, kit.dark || '#444'); }
+      B.tube(F, [[.07, .085, .1, x, .025], [.25, .098, .108, x, .03], [.46, .104, .112, x, .035], [.56, .106, .115, x, .04], [top, .09, .1, x, .045]], 9, (cx, cy, cz) => cz < -.035 ? null : Math.abs(cy - .51) < .05 ? K : '#f7f7f4', { cap: 2 }); for (const y of [.18, .36, .5]) B.box(F, x, y, -.01, .2, .03, .15, kit.dark || '#444'); }
   }
   // head
   B.tube('head', [[1.44, .062, .062], [1.56, .06, .06, 0, .01]], 8, sk);
@@ -65,11 +70,11 @@ function bodyGeometry(look, kit, kind) {
   for (const s of [1, -1]) { B.box('head', s * .046, hy(1.69), .126, .032, .02, .02, '#fff'); B.box('head', s * .044, hy(1.69), .134, .016, .02, .014, '#15100e'); B.box('head', s * .046, hy(1.716), .128, .046, .011, .018, hair); B.box('head', s * .126, hy(1.67), 0, .02, .05, .04, sk); }
   B.box('head', 0, hy(1.662), .142, .03, .045, .03, sk, .7); B.box('head', 0, hy(1.61), .124, .05, .012, .02, look.beard ? '#8e4a3c' : '#9c5a48');
   if (kind === 'bat') {
-    const hc = kit.dark, hm = kit.id === 'CSK' ? '#f5c518' : '#0c4da6';
+    const hc = kit.dark, hm = kit.main;
     B.tube('head', [[1.6, .132, .138], [1.7, .146, .158], [1.79, .145, .158], [1.87, .115, .13], [1.915, .05, .06]].map(r => [hy(r[0]) - .01, r[1] * 1.04, r[2] * 1.04]), 12, (x, y, z) => y < hy(1.74) && z > .03 ? null : hm, { cap: 2, rot: .5 });
     B.box('head', 0, hy(1.755), .165, .24, .02, .13, hc); for (const y of [1.6, 1.64, 1.68]) B.box('head', 0, hy(y), .172, .2, .009, .012, '#c9ced8'); for (const s of [1, -1]) { B.box('head', s * .1, hy(1.64), .172, .01, .1, .012, '#c9ced8'); B.box('head', s * .128, hy(1.64), .11, .012, .1, .1, hc); }
   } else if (kind === 'ump') { B.tube('head', [[1.745, .21, .22], [1.755, .2, .21]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#f2efe6'); B.tube('head', [[1.75, .13, .142], [1.83, .118, .13], [1.87, .07, .08]].map(r => [hy(r[0]), r[1], r[2]]), 10, '#f7f4ea'); }
-  else if (kind !== 'bowl') { const cc = csk ? '#ffdb3d' : '#0c4da6'; B.tube('head', [[1.725, .13, .143], [1.79, .13, .143], [1.845, .095, .11], [1.865, .03, .03]].map(r => [hy(r[0]), r[1], r[2]]), 10, cc); B.box('head', 0, hy(1.735), .195, .17, .018, .14, K); }
+  else if (kind !== 'bowl') { const cc = kit.main; B.tube('head', [[1.725, .13, .143], [1.79, .13, .143], [1.845, .095, .11], [1.865, .03, .03]].map(r => [hy(r[0]), r[1], r[2]]), 10, cc); B.box('head', 0, hy(1.735), .195, .17, .018, .14, K); }
   return B.done();
 }
 function batGeometry(kit) {

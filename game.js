@@ -2,13 +2,21 @@
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
 const store = { get(k, d) { try { const v = localStorage.getItem('fiveovers.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { v === null ? localStorage.removeItem('fiveovers.' + k) : localStorage.setItem('fiveovers.' + k, JSON.stringify(v)); } catch (e) { } } };
-const set = Object.assign({ bat: 5, bowl: 5, ring: true, auto: false, blur: true, scenes: true, voice: true, sound: true, team: 'CSK', overs: 5 }, store.get('set', {}));
+const set = Object.assign({ bat: 5, bowl: 5, ring: true, auto: false, blur: true, scenes: true, voice: true, sound: true, team: 'CSK', opp: 'MI', overs: 5 }, store.get('set', {}));
 const saveSet = () => store.set('set', set);
 
 // ---------- badges (original designs) ----------
 const BADGE = {
   CSK: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#1f4f3a"/><circle cx="32" cy="32" r="27" fill="#ffe234"/><path d="M28 15h8l3 30H25z" fill="#fff"/><path d="M27.4 22h9.2l.6 6H26.8zM26.2 34h11.6l.6 6H25.6z" fill="#e2483a"/><path d="M27 11h10v5H27zM32 6l6 5H26z" fill="#1f4f3a"/><path d="M39 13l14-5v9zM25 13L11 8v9z" fill="#fff" opacity=".85"/><path d="M6 43q6-5 13 0t13 0 13 0 13 0q-3 16-26 16T6 43z" fill="#1f4f3a"/><path d="M10 49q6-4 11 0t11 0 11 0 11 0" fill="none" stroke="#ffe234" stroke-width="2"/></svg>',
-  MI: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><circle cx="32" cy="32" r="27" fill="#0f5fc4"/><circle cx="32" cy="38" r="13" fill="#ff7a4d"/><path d="M32 9l5 34h-3l-2-20-2 20h-3z" fill="#fff"/><path d="M32 14L9 40M32 18L15 40M32 22L21 40M32 14l23 26M32 18l17 22M32 22l11 18" stroke="#fff" stroke-width="1.3"/><path d="M5 39h54v5H5z" fill="#fff"/><path d="M6 44h52q-6 15-26 15T6 44z" fill="#073a80"/><path d="M13 50q5-4 10 0t10 0 10 0 9 0" fill="none" stroke="#fff" stroke-width="2"/></svg>'
+  MI: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><circle cx="32" cy="32" r="27" fill="#0f5fc4"/><circle cx="32" cy="38" r="13" fill="#ff7a4d"/><path d="M32 9l5 34h-3l-2-20-2 20h-3z" fill="#fff"/><path d="M32 14L9 40M32 18L15 40M32 22L21 40M32 14l23 26M32 18l17 22M32 22l11 18" stroke="#fff" stroke-width="1.3"/><path d="M5 39h54v5H5z" fill="#fff"/><path d="M6 44h52q-6 15-26 15T6 44z" fill="#073a80"/><path d="M13 50q5-4 10 0t10 0 10 0 9 0" fill="none" stroke="#fff" stroke-width="2"/></svg>',
+  RCB: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#f0c65a"/><circle cx="32" cy="32" r="27" fill="#c81e33"/><path d="M29 30h6l2 20h-10z" fill="#222a40"/><g fill="#fff"><circle cx="32" cy="19" r="10"/><circle cx="21" cy="25" r="8"/><circle cx="43" cy="25" r="8"/><circle cx="32" cy="27" r="8"/></g><g fill="#f0c65a"><circle cx="26" cy="20" r="2"/><circle cx="37" cy="17" r="2"/><circle cx="44" cy="26" r="2"/><circle cx="20" cy="27" r="2"/><circle cx="33" cy="27" r="2"/></g><path d="M9 47q11-5 23-5t23 5q-6 12-23 12T9 47z" fill="#222a40"/></svg>',
+  KKR: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#e2b23a"/><circle cx="32" cy="32" r="27" fill="#52308f"/><path d="M6 39h52M8 39L21 17l11 16 11-16 13 22M21 17v22M43 17v22M14.500 28v11M27 26v13M37 26v13M49.500 28v11" fill="none" stroke="#ffe08a" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 41h52q-5 18-26 18T6 41z" fill="#2a164f"/><path d="M12 47q5-4 10 0t10 0 10 0 10 0M18 53q5-4 9 0t9 0 9 0" fill="none" stroke="#e2b23a" stroke-width="2"/></svg>',
+  SRH: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#2a2a31"/><circle cx="32" cy="32" r="27" fill="#ff7a22"/><g fill="#fff"><path d="M14 20h6v31h-6zM44 20h6v31h-6zM20 30h24v21H20z"/><path d="M13 20q4-9 8 0zM43 20q4-9 8 0zM24 30q8-11 16 0z"/></g><path d="M26 51V41q6-9 12 0v10z" fill="#2a2a31"/><path d="M16 25h2v5h-2zM46 25h2v5h-2z" fill="#ff7a22"/><path d="M10 51h44v3H10z" fill="#2a2a31"/></svg>',
+  RR: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#2a3f9e"/><circle cx="32" cy="32" r="27" fill="#ef6aab"/><path d="M12 52V36l6-5v-6l7-5v-5l7-6 7 6v5l7 5v6l6 5v16z" fill="#fff"/><g fill="#2a3f9e"><path d="M29 24v-5q3-4 6 0v5zM22 34v-5q3-4 6 0v5zM36 34v-5q3-4 6 0v5zM29 34v-4q3-4 6 0v4zM16 46v-6q3-4 6 0v6zM25 46v-6q3-4 6 0v6zM33 46v-6q3-4 6 0v6zM42 46v-6q3-4 6 0v6z"/></g></svg>',
+  DC: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#e8423f"/><circle cx="32" cy="32" r="27" fill="#2250a8"/><path d="M17 50V22h30v28h-9V37q-6-9-12 0v13z" fill="#fff"/><path d="M15 18h34v4H15zM19 13h26v5H19zM26 10h12v3H26z" fill="#e8423f"/><path d="M12 50h40v4H12z" fill="#12306b"/><path d="M21 26h22v2H21z" fill="#2250a8"/></svg>',
+  PBKS: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#eef0f5"/><circle cx="32" cy="32" r="27" fill="#e63b35"/><g stroke="#ffd98a" stroke-width="2.500" fill="none"><path d="M32 56V14M30 55Q22 38 17 22M34 55q8-17 13-33"/></g><g fill="#ffd98a"><path d="M32 8q5 5 0 11-5-6 0-11zM25 18q7 1 7 8-7-1-7-8zM39 18q-7 1-7 8 7-1 7-8zM25 27q7 1 7 8-7-1-7-8zM39 27q-7 1-7 8 7-1 7-8zM14 14q6 3 4 10-6-4-4-10zM12 26q7 0 8 7-7 0-8-7zM50 14q-6 3-4 10 6-4 4-10zM52 26q-7 0-8 7 7 0 8-7z"/></g><path d="M22 42h20v5H22z" fill="#fff"/></svg>',
+  GT: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#d8b26a"/><circle cx="32" cy="32" r="27" fill="#23304f"/><path d="M36 44Q52 40 47 29q-6-8-16-2-9 7-1 16z" fill="#ff9dba"/><path d="M29 31Q18 28 22 18q4-8 10-2" fill="none" stroke="#ff9dba" stroke-width="4.500" stroke-linecap="round"/><path d="M31 13q6 1 6 8l-5-2z" fill="#f0d9a4"/><circle cx="31" cy="15.500" r="1.300" fill="#23304f"/><path d="M35 43v15M40 42l5 8-6 8" fill="none" stroke="#ff9dba" stroke-width="2.400"/><path d="M9 52h46q-7 7-23 7T9 52z" fill="#d8b26a" opacity=".55"/></svg>',
+  LSG: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#ff9148"/><circle cx="32" cy="32" r="27" fill="#27b0d8"/><path d="M11 52V30q0-5 4-5 0-16 17-16t17 16q4 0 4 5v22z" fill="#fff"/><path d="M19 52V33q2-14 13-14t13 14v19z" fill="#0d4c73"/><path d="M25 52V39q1-9 7-9t7 9v13z" fill="#fff"/><path d="M28 52v-9q4-6 8 0v9z" fill="#ff9148"/><path d="M30 3h4v7h-4z" fill="#ff9148"/></svg>'
 };
 // ---------- sound ----------
 const snd = (() => {
@@ -54,7 +62,7 @@ function purge(keep) { for (const k in pool) if (!keep || !keep.includes(k.slice
 // ---------- game state ----------
 const G = { phase: 'menu', t: 0, m: null, nets: null, mode: 'drive', F: [], fld: 'normal', paused: false, del: 0, tgt: { x: .1, z: 4 }, balls: 0 };
 const I = () => CK.inn(G.m);
-const ctx = () => G.nets ? { bat: set.team, bowl: set.team === 'CSK' ? 'MI' : 'CSK', st: G.nets.st, ns: (G.nets.st + 1) % 11, bowler: G.nets.bowler } : I();
+const ctx = () => G.nets ? { bat: set.team, bowl: set.opp, st: G.nets.st, ns: (G.nets.st + 1) % 11, bowler: G.nets.bowler } : I();
 const userBats = () => G.nets || I().bat === G.m.you;
 const nk = CK.nick, PW = CK.POWERS;
 // last over of a live chase
@@ -71,14 +79,15 @@ function prep(keep) {
   const st = G.st = actor(i.bat, i.st, 'bat'); st.mirror(s < 0).at(-.36 * s, 8.95, s * PI / 2); st.lift = false; st.lk = 0; st.play('face', {});
   const ns = G.ns = actor(i.bat, i.ns, 'bat'); ns.mirror(false).at(-bx * 2.5, -9.3, 0); ns.play('batIdle', {});
   const bwl = G.bwl = actor(i.bowl, i.bowler, 'bowl'); bwl.lefty = bo.hand === 'L'; bwl.mirror(bo.hand === 'L').at(bx, G.spin ? -14.6 : -23, 0); bwl.spin = G.spin; bwl.play('stand', {});
-  const wkIdx = CK.TEAMS[i.bowl].wk, wk = G.wk = actor(i.bowl, wkIdx, 'keep'); wk.at(.35 * s, G.spin ? 11.5 : 19.5, PI); wk.reach = null; wk.play('crouch', {});
+  const wkIdx = CK.TEAMS[i.bowl].wk, wk = G.wk = actor(i.bowl, wkIdx, 'keep'); wk.at(.35 * s, G.spin ? 11.5 : 19.5, PI); wk.reach = null; wk.play('crouch', {}); wk.root.visible = !(G.ub && G.spin);   // a keeper standing up would hide the ball from you
   G.F = []; const names = CK.TEAMS[i.bowl].players.map((_, k) => k).filter(k => k !== i.bowler && k !== wkIdx);
   if (!G.nets) CK.fieldSetup(G.ub ? G.aiFld : G.fld, s, G.spin).forEach((p, k) => { const a = actor(i.bowl, names[k], 'field'); a.mirror(false).at(p.x, p.z); a.face(0, CK.CZ); a.k = 16; a.reach = null; a.play('stand', {}); G.F.push({ a, x: p.x, z: p.z, hx: p.x, hz: p.z, react: p.n === 'slip' ? .24 : .33, sp: 6.6, idx: names[k], n: p.n }); });
   G.F.push({ a: bwl, x: bx, z: -6.6, hx: bx, hz: -6.6, react: .5, sp: 5.4, idx: i.bowler, bowler: true, skip: !!G.nets }); G.F.push({ a: wk, x: .35 * s, z: wk.root.position.z, hx: 0, hz: wk.root.position.z, react: .28, sp: 5.6, idx: wkIdx, keeper: true, skip: !!G.nets });
   ump.at(0, -12.4, 0).play('umpire', {}); ump.root.visible = G.ub;
   G.ball = null; G.act = null; G.out = null; G.segs = null; G.plan = null; G.aiAct = null; G.throw = null; G.queue = null; G.qLate = false; G.caught = false; G.taken = false; G.runN = 0;
   G.slow = 0; MB.zoom = 0; G.kind = null; G.pwB = null; G.pwH = null; G.smash = null; G.fall = null; G.ghostBall = null; W.ghost.visible = false; W.stars(null); G.entry = -1; G.pwDone = null; Dir.rec.clear(); CK.env.dew = !G.nets && G.m.cur === 1; { const c = clutch(); W.moodT = c ? .62 : 1; $('vig').classList.toggle('hid', !c); }
-  if (!keep) { G.armed = false; G.avail = G.ub ? powerOf(i.bat, i.st, 'bat') : powerOf(i.bowl, i.bowler, 'bowl'); const ap = G.nets ? null : G.ub ? powerOf(i.bowl, i.bowler, 'bowl') : powerOf(i.bat, i.st, 'bat'); G.aiPw = ap && rnd() < (G.ub ? 1 / (6 - i.balls % 6) : .24) ? ap : null; if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); }
+  if (!keep) { G.armed = false; G.avail = G.ub ? powerOf(i.bat, i.st, 'bat') : powerOf(i.bowl, i.bowler, 'bowl'); const ap = G.nets ? null : G.ub ? powerOf(i.bowl, i.bowler, 'bowl') : powerOf(i.bat, i.st, 'bat'); G.aiPw = ap && rnd() < (G.ub ? 1 / (6 - i.balls % 6) : .24) ? ap : null; if (G.bt.soft) { const no = x => x && ['toe', 'leg', 'face'].includes(x.id); if (no(G.aiPw)) G.aiPw = null; if (no(G.avail)) G.avail = null; }
+    if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); else if (G.m ? G.m.inns.length && (I().balls > 1 || G.m.cur > 0) : false) Dir.voice.say('rant', { p: .16, pri: 0 }); }
   G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; batCam(true); hud(); radar(true);
   $('bat').classList.toggle('hid', !G.ub); $('bowl').classList.toggle('hid', G.ub); $('mt').classList.add('hid'); $('ban').classList.remove('go'); $('spd').textContent = '';
   const el = $('hint'); el.classList.add('hid');
@@ -88,16 +97,16 @@ function prep(keep) {
 }
 // ---------- powers ----------
 function powerOf(team, idx, t) {
-  const fits = id => PW[id].team === team && PW[id].who === idx && PW[id].t === t;
-  if (G.nets) { const id = Object.keys(PW).find(fits); return id ? { id, used: false, net: true } : null; }
-  return (G.m.pw || []).find(p => !p.used && fits(p.id)) || null;
+  const p = CK.TEAMS[team].players[idx]; if (!p) return null;
+  if (G.nets) return p.pw && PW[p.pw].t === t ? { id: p.pw, pid: p.pid, team, used: false, net: true } : null;
+  return (G.m.pw || []).find(x => !x.used && x.team === team && x.pid === p.pid && PW[x.id].t === t) || null;
 }
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L3 14h7l-2 9 12-14h-8z" fill="currentColor"/></svg>';
 function powerUI() {
   const b = $('pw'), w = $('warn'), can = G.avail && !G.avail.used && (G.ub ? ['wait', 'runup', 'flight'].includes(G.phase) && !G.act : G.phase === 'aim');
   b.classList.toggle('hid', !can); if (can) { b.className = (G.armed ? 'on ' : '') + (G.ub ? '' : 'up'); b.innerHTML = `${BOLT}<span>${PW[G.avail.id].n}<small>${G.armed ? 'Armed. Tap to cancel' : G.avail.net ? 'Tap to arm' : 'One use. Tap to arm'}</small></span>`; b.setAttribute('aria-pressed', G.armed); }
   const ap = G.aiPw && ['wait', 'aim', 'runup', 'flight'].includes(G.phase); w.classList.toggle('hid', !ap);
-  if (ap) { const q = PW[G.aiPw.id], nm = nk(CK.TEAMS[q.team].players[q.who]); w.innerHTML = `${BOLT}<span><b>${nm}: ${q.n}</b><small>${G.ub ? (G.aiPw.id === 'ghost' ? 'Watch closely. One ball is fake' : 'Defend with good timing to survive') : 'A Perfect release blocks it'}</small></span>`; }
+  if (ap) { const q = PW[G.aiPw.id], nm = nk(CK.DB[G.aiPw.pid]); w.innerHTML = `${BOLT}<span><b>${nm}: ${q.n}</b><small>${G.ub ? (G.aiPw.id === 'ghost' ? 'Watch closely. One ball is fake' : 'Defend with good timing to survive') : 'A Perfect release blocks it'}</small></span>`; }
   if (G.phase !== 'after') W.power(G.phase === 'aim' ? 0 : G.aiPw ? 0xff3b1f : G.armed || G.pwB ? 0xffa51f : 0);
 }
 $('pw').addEventListener('click', () => { if (G.act || !G.avail) return; snd.init(); G.armed = !G.armed; G.armed ? snd.zap() : snd.tick(); powerUI(); });
@@ -225,14 +234,14 @@ function planHit(p0, v, pw) {
     const q2 = s.sim.s[Math.min(pl.k + 1, s.sim.s.length - 1)], vx = (q2.x - q.x) * 60, vz = (q2.z - q.z) * 60, k = pl.catch ? .18 : .62; segs.push({ t0: t, sim: CK.simulate({ x: q.x, y: Math.max(.05, q.y * .9), z: q.z }, { x: vx * k + CK.gauss(1.4), y: pl.catch ? rnd(.5, 2.4) : 1, z: vz * k + CK.gauss(1.4) }) });
     FF.forEach(f => { const d = Math.hypot(q.x - f.x, q.z - f.z), mv = Math.min(d, Math.max(0, pl.t - f.react) * f.sp); if (d > .1) { f.x += (q.x - f.x) / d * mv; f.z += (q.z - f.z) / d * mv; } f.react = f.k === pl.idx ? .75 : .12; });
   }
-  G.fin = fin || (fin = { k: 'stop', t: 4 }); const carry = segs[0].sim.carry, st = i.st;
+  G.fin = fin || (fin = { k: 'stop', t: 4 }); if (!G.nets && !pw) { const up = segs[0].sim.s.findIndex(q => q.b > 0) / 60; if (up > 1.35 || up < 0) Dir.voice.say('up', { p: .7, pri: 1.4 }); } const carry = segs[0].sim.carry, st = i.st;
   const out = (how, text) => ({ how, text, idx: st }), sn = idx => nk(CK.TEAMS[i.bowl].players[idx]), bn = nk(CK.TEAMS[i.bowl].players[i.bowler]);
   let o;
   if (G.nets) { const s6 = fin.k === 'bdy'; o = { res: null, text: s6 ? (fin.six ? 'SIX!' : 'FOUR!') : Math.round(carry) + ' m', sub: s6 && fin.six ? Math.round(carry) + ' m' : '', cls: s6 ? (fin.six ? 'six' : 'four') : 'sm', at: Math.min(fin.t, 2.6), end: Math.min(fin.t, 2.6) + 1.1 }; if (fin.k === 'bdy' && fin.six) G.nets.best = Math.max(G.nets.best, Math.round(carry)); }
   else if (fin.k === 'bdy') { G.runN = .55; o = { res: { runs: fin.six ? 6 : 4, bat: true, four: !fin.six, six: fin.six }, text: fin.six ? 'SIX!' : 'FOUR!', sub: fin.six ? Math.round(carry) + ' metres' : '', cls: fin.six ? 'six' : 'four', at: fin.t, end: fin.t + 2 }; }
   else if (fin.k === 'catch') { if (G.nb || free) { G.runN = 0; o = { res: { runs: 0, bat: true }, text: G.nb ? 'No ball' : 'Free hit', sub: 'Caught, not out', cls: 'sm', at: fin.t + .2, end: fin.t + 1.5 }; } else { G.runN = .6; const f = G.F[fin.f], c = f.bowler; o = { res: { runs: 0, out: out('caught', c ? `c & b ${bn}` : `c ${sn(f.idx)} b ${bn}`) }, text: 'OUT!', sub: c ? `${G.bt.n} c & b ${bn}` : `${G.bt.n} c ${sn(f.idx)} b ${bn}`, cls: 'out', at: fin.t + .1, end: fin.t + 2.5 }; G.caught = true; } }
   else { const end = fin.z > 0 ? 1 : -1, td = Math.hypot(fin.x || 0, (fin.z || 0) - 10 * end); let r = G.act.mode === 'defend' && rnd() < .82 ? { n: 0, tb: fin.t + .8 } : CK.runsFor(fin.t, td, need() != null && need() > ballsLeft() * 1.8 ? .6 : .28); const close = G.F[fin.f] && G.F[fin.f].keeper && fin.t < 1; if (close) r = { n: 0, tb: fin.t + .5 };
-    let runs = r.n, ro = false; if (r.risk) { if (rnd() < r.risk.p) ro = true; else runs++; } G.runN = runs + (ro ? .84 : 0); const arr = fin.t + .6 + td / 25; G.throw = runs > 0 || ro || fin.t > 1.4 ? { t0: fin.t + .55, t1: arr, end, ro } : null; const done = Math.max(runs * CK.RUN_T + .35, G.throw ? arr + .15 : fin.t + .35);
+    let runs = r.n, ro = false; if (r.risk) { setTimeout(() => G.phase === 'after' && Dir.voice.say('risky', { p: .8, pri: 1.4 }), 900); if (rnd() < r.risk.p) ro = true; else runs++; } G.runN = runs + (ro ? .84 : 0); const arr = fin.t + .6 + td / 25; G.throw = runs > 0 || ro || fin.t > 1.4 ? { t0: fin.t + .55, t1: arr, end, ro } : null; const done = Math.max(runs * CK.RUN_T + .35, G.throw ? arr + .15 : fin.t + .35);
     const ns = i.ns, who = ro ? (rnd() < .5 ? st : ns) : 0; o = { res: { runs, bat: true, out: ro ? { how: 'run out', text: `run out (${fin.f != null ? sn(G.F[fin.f].idx) : ''})`, idx: who } : null }, text: ro ? 'OUT!' : runs ? runs + (runs > 1 ? ' runs' : ' run') : 'No run', sub: ro ? CK.TEAMS[i.bat].players[who].n + ' run out' : evs.some(e => !e.ok && e.c) ? 'Dropped!' : '', cls: ro ? 'out' : 'sm', at: ro ? arr : done - .1, end: done + (ro ? 2.2 : .65) }; }
   if (pw && fin.k === 'bdy') { const S = ps.sim.s, at = r => { const q = S.find(a => a.r >= r) || S[S.length - 1]; return q; };
     if (pw === 'heli' || pw === 'moon') Object.assign(o, { sub: `${PW[pw].n}! Out of the stadium`, at: at(119).t, end: at(119).t + 2.4 });
@@ -253,35 +262,35 @@ function finishNoHit(kind) {
 }
 function announce() {
   const o = G.out; o.done = true; Dir.rec.mark('ann'); const i = ctx(), yours = G.ub, big = o.cls === 'six' || o.cls === 'four' || o.cls === 'out';
-  if (o.res) { if (!G.nets) { const inn = I(); inn.hist.push({ id: G.ball.del.id, z: G.ball.target.z, x: G.ball.target.x }); if (inn.hist.length > 8) inn.hist.shift(); if (inn.over.length && inn.ovEnd) { inn.over = []; } inn.ovEnd = false; const wasSt = inn.st, bb = inn.b[wasSt], had6 = inn.b[6].in, r0 = bb.r, f0 = formOf(); o.ev = CK.applyBall(G.m, o.res); if (inn.dz && inn.dz.n > 0 && inn.dz.idx === wasSt && G.kind !== 'power' && !o.res.wide) inn.dz.n--;
-      if (inn.bat === 'CSK' && !had6 && inn.b[6].in) G.entry = 6;
+  if (o.res) { if (!G.nets) { const inn = I(); inn.hist.push({ id: G.ball.del.id, z: G.ball.target.z, x: G.ball.target.x }); if (inn.hist.length > 8) inn.hist.shift(); if (inn.over.length && inn.ovEnd) { inn.over = []; } inn.ovEnd = false; const wasSt = inn.st, bb = inn.b[wasSt], was = inn.b.map(x => x.in), r0 = bb.r, f0 = formOf(); o.ev = CK.applyBall(G.m, o.res); if (inn.dz && inn.dz.n > 0 && inn.dz.idx === wasSt && G.kind !== 'power' && !o.res.wide) inn.dz.n--;
+      inn.b.forEach((x, k) => { if (x.in && !was[k] && ['msdhoni', 'viratkohli', 'rohitsharma'].includes(CK.TEAMS[inn.bat].players[k].pid)) G.entry = k; });
       if (!o.res.wide) { if (o.res.four || o.res.six) { bb.hot = (bb.hot || 0) + 1; bb.dot = 0; } else if (!o.res.runs) { bb.dot = (bb.dot || 0) + 1; bb.hot = 0; } else { bb.dot = 0; bb.hot = Math.max(0, (bb.hot || 0) - 1); } }
       o.fifty = r0 < 50 && bb.r >= 50; o.hot = bb.hot === 2 && f0 < 1 && !bb.out; o.press = bb.dot === 2 && !bb.out; if (o.ev.over) inn.ovEnd = true; hud(); } }
-  const el = $('ban'); el.className = big ? '' : 'sm'; const tm = CK.TEAMS[i.bat]; el.style.setProperty('--bg', o.cls === 'out' ? '#ff5a3c' : big ? (i.bat === 'CSK' ? '#ffd91f' : '#1463cf') : '#0c1330e8'); el.style.setProperty('--fg', big && o.cls !== 'out' && i.bat === 'CSK' ? '#1a1500' : '#fff'); el.querySelector('b').textContent = o.text; el.querySelector('span').textContent = o.sub || ''; void el.offsetWidth; el.classList.add('go');
-  if (o.cls === 'six' || o.cls === 'four') { W.cheer = o.cls === 'six' ? 1.15 : .9; snd.roar(o.cls === 'six'); W.board(o.cls === 'six' ? 'SIX   SIX   SIX' : 'FOUR   FOUR', i.bat === 'CSK' ? '#ffd91f' : '#1463cf', i.bat === 'CSK' ? '#1a1500' : '#fff'); ump.play(o.cls === 'six' ? 'sigSix' : 'sigFour', {}); if (o.cls === 'six') { const b = W.ball.position; W.burst(b.x * .9, b.y + 2, b.z * .9, 1); } G.st.play('batCheer', {}); }
+  const el = $('ban'); el.className = big ? '' : 'sm'; const tm = CK.TEAMS[i.bat]; el.style.setProperty('--bg', o.cls === 'out' ? '#ff5a3c' : big ? tm.main : '#0c1330e8'); el.style.setProperty('--fg', big && o.cls !== 'out' ? tm.ink : '#fff'); el.querySelector('b').textContent = o.text; el.querySelector('span').textContent = o.sub || ''; void el.offsetWidth; el.classList.add('go');
+  if (o.cls === 'six' || o.cls === 'four') { W.cheer = o.cls === 'six' ? 1.15 : .9; snd.roar(o.cls === 'six'); W.board(o.cls === 'six' ? 'SIX   SIX   SIX' : 'FOUR   FOUR', tm.main, tm.ink); ump.play(o.cls === 'six' ? 'sigSix' : 'sigFour', {}); if (o.cls === 'six') { const b = W.ball.position; W.burst(b.x * .9, b.y + 2, b.z * .9, 1); } G.st.play('batCheer', {}); }
   else if (o.cls === 'out') { W.cheer = yours ? .35 : 1; yours && !G.nets ? snd.groan() : snd.roar(true); W.board('OUT!   OUT!', '#ff5a3c', '#fff'); ump.play('sigOut', {}); for (const f of G.F) if (!f.keeper || G.kind !== 'lbw') f.a.reach = null, f.a.play('celebrate', {}); if (G.kind !== 'power') G.st.play('batIdle', {}); if (o.res && o.res.out && o.res.out.how === 'run out') { W.breakStumps(G.throw.end > 0 ? 1 : 0, 0, 1); snd.stumps(); } }
   else if (o.res && o.res.wide) ump.play('sigWide', {});
-  if (big) W.screen({ big: o.text, sub: o.sub, bg: o.cls === 'out' ? '#d7361a' : i.bat === 'CSK' ? '#ffd91f' : '#1463cf', fg: i.bat === 'CSK' && o.cls !== 'out' ? '#1a1500' : '#fff' });
+  if (big) W.screen({ big: o.text, sub: o.sub, bg: o.cls === 'out' ? '#d7361a' : tm.main, fg: o.cls === 'out' ? '#fff' : tm.ink });
   if (o.res) { talk(o); const home = (yours && (o.cls === 'six' || o.cls === 'four')) || (!yours && o.cls === 'out'); if (home && Math.random() < .7) setTimeout(() => snd.dhol(2), 500); if (yours && o.cls === 'out') snd.hush(2.4); }
-  if (!G.nets) store.set('save', G.m);
+  if (!G.nets) { store.set('save', G.m); if (G.m.done && G.m.season) Lg.record(G.m); }
 }
 // what the commentators say about it
 function talk(o) {
-  const say = Dir.voice.say, r = o.res;
-  if (r.out) { const b = I().b[r.out.idx]; return say(G.kind === 'power' ? (G.fall === 'face' ? 'face' : 'toes') : G.pwB && G.pwB.id === 'ghost' && Math.random() < .7 ? 'ghost' : b.r === 0 && Math.random() < .3 ? 'duck' : { caught: 'caught', bowled: 'bowled', lbw: 'lbw', 'run out': 'runout', 'hit wicket': 'face' }[r.out.how] || 'caught', { pri: 3 }); }
+  const say = Dir.voice.say, r = o.res, was = G.lastTalk, now = r.out ? 'w' : r.six ? 's' : r.four ? 'f' : '.'; if (!r.wide && !r.noball) G.lastTalk = now; const twice = was === now;
+  if (r.out) { if (twice && Math.random() < .8) return say('hat', { pri: 3 }); const b = I().b[r.out.idx]; return say(G.kind === 'power' ? (G.fall === 'face' ? 'face' : 'toes') : G.pwB && G.pwB.id === 'ghost' && Math.random() < .7 ? 'ghost' : b.r === 0 && Math.random() < .3 ? 'duck' : { caught: 'caught', bowled: 'bowled', lbw: 'lbw', 'run out': 'runout', 'hit wicket': 'face' }[r.out.how] || 'caught', { pri: 3 }); }
   if (G.kind === 'power') return say('face', { pri: 2 });
   if (G.pwDone && (r.four || r.six)) return say({ heli: 'sky', moon: 'sky', stand: 'smash' }[G.pwDone] || (r.six ? 'six' : 'four'), { pri: 3 });
-  if (o.fifty) return say('fifty', { pri: 3 }); if (o.hot) return say('hot', { pri: 2 });
-  if (r.six) return say('six', { p: .85, pri: 2 }); if (r.four) return say('four', { p: .75, pri: 2 });
+  if (o.fifty) return say('fifty', { pri: 3 }); if (o.hot && Math.random() < .5) return say('hot', { pri: 2 });
+  if (r.six) return say(twice ? 'six2' : 'six', { p: .95, pri: 2 }); if (r.four) return say(G.act && G.act.res && G.act.res.kind === 'edge' ? 'edge4' : twice ? 'four2' : 'four', { p: .85, pri: 2 });
   if (o.sub && o.sub.startsWith('Dropped')) return say('dropped', { pri: 2 }); if (r.noball) return say('noball', { p: .7 }); if (r.wide) return say('wide', { p: .6 });
-  if (o.press) return say('press', { p: .5 }); if (!G.segs && G.kind === 'keeper' && G.act) say('beaten', { p: .35 });
+  if (o.press) return say('press', { p: .5 }); if (!G.segs && G.kind === 'keeper' && G.act) return say('beaten', { p: .4 }); if (r.runs === 1) say('single', { p: .06, pri: 0 });
 }
 function overTalk() {
   const i = I(), say = Dir.voice.say; if (ballsLeft() === 6) return say('last', { pri: 3 });
-  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : say('over', { p: .55 });
+  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : Math.random() < .5 ? say('rant', { pri: 0 }) : say('over', { p: .7 });
 }
 function bigScreen() {
-  if (G.nets || !G.m || !G.m.inns.length) return W.screen({ big: G.nets ? 'NETS' : 'CSK v MI' }); const i = I(), t = CK.TEAMS[i.bat], nb = need();
+  if (G.nets || !G.m || !G.m.inns.length) return W.screen({ big: G.nets ? 'NETS' : G.m ? `${G.m.a} v ${G.m.b}` : 'FIVE OVERS' }); const i = I(), t = CK.TEAMS[i.bat], nb = need();
   W.screen({ team: i.bat, ov: CK.overs(i.balls), score: `${i.runs}/${i.wk}`, line: nb != null ? `Need ${Math.max(0, nb)} off ${ballsLeft()}` : CK.nick(t.players[i.st]), col: t.main, ink: t.ink, kmh: G.kmh ? G.kmh + ' km/h' : '' });
 }
 function nextBall() {
@@ -299,7 +308,7 @@ function newOver() {
 }
 function toast(t) { const e = $('tim'); e.textContent = t; e.style.fontSize = t.length > 16 ? '22px' : ''; e.style.color = '#fff'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 function feedback(l) { const e = $('tim'); e.textContent = l; e.style.fontSize = ''; e.style.color = l === 'Perfect' ? '#58e08a' : l === 'Good' ? '#ffd91f' : '#ff8d76'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
-const pickNetBowler = () => { const t = set.team === 'CSK' ? 'MI' : 'CSK', l = CK.bowlersOf(t).filter(x => CK.isSpin(CK.TEAMS[t].players[x].bowl) === (G.nets.kind === 'spin')); return CK.pick(l); };
+const pickNetBowler = () => { const t = set.opp, l = CK.bowlersOf(t).filter(x => CK.isSpin(CK.TEAMS[t].players[x].bowl) === (G.nets.kind === 'spin')); return CK.pick(l); };
 
 // ---------- per-frame game logic ----------
 const tmp = new V3();
@@ -335,11 +344,11 @@ function tick(dt) {
 }
 function segAt(t) { let s = G.segs[0]; for (const q of G.segs) if (t >= q.t0) s = q; return s; }
 function after(dt) {
-  const t = G.t, o = G.out;
+  const t = G.t, o = G.out; if (!G.wk.root.visible) G.wk.root.visible = true;
   if (!o.done && t >= o.at) announce();
   if (!G.segs) {                                     // no bat on it
     const b = G.ball; G.tB += dt * G.ts; const p = b.pos(G.tB, tmp); const wz = G.wk.root.position.z;
-    if (G.kind === 'power') { const f = G.fall === 'face'; ballTo(W.ball.position.x, f ? Math.max(.06, 1.7 + t * 3 - t * t * 4.9) : Math.max(.06, W.ball.position.y - dt), f ? 8.7 - t * 1.1 : 8.6 - Math.min(1, t) * .7); if (G.hitWkt && t > .42) { G.hitWkt = false; W.breakStumps(1, 1, 1); snd.stumps(); } if (t > .3) W.stars(G.st.b[2].localToWorld(tmp.set(0, .42, 0))); }
+    if (G.kind === 'power') { const f = G.fall === 'face'; ballTo(W.ball.position.x, f ? Math.max(.06, 1.7 + t * 3 - t * t * 4.9) : Math.max(.06, W.ball.position.y - dt), f ? 8.7 - t * 1.1 : 8.6 - Math.min(1, t) * .7); if (G.hitWkt && t > .42) { G.hitWkt = false; W.breakStumps(1, 1, 1); snd.stumps(); } }
     else if (G.kind === 'lbw') { const k = Math.min(1, t / .5); ballTo(W.ball.position.x, Math.max(.06, W.ball.position.y - dt * 1.5), 8.7 - k * .4); }
     else if (G.kind === 'bowled') { ballTo(p.x * .9, Math.max(.06, .3 - t * .5), Math.min(p.z, 10 + t * 3)); }
     else if (!G.taken) { W.ball.position.set(p.x, Math.max(p.y, .06), p.z); if (p.z < wz) { G.wk.root.position.x += clamp(p.x - G.wk.root.position.x, -4 * dt, 4 * dt); G.wk.reach = localTo(G.wk, p.x, Math.max(.25, p.y), p.z > wz - 1 ? wz - .4 : wz - .5); } if (p.z > wz - .42) { G.taken = true; snd.glove(); W.trailOn = false; } }
@@ -401,11 +410,11 @@ function followCam(dt, t) {
 // backdrop for the menus
 let menuA = [];
 function menuScene(dt) {
-  if (!menuA.length) { clearField(); ump.root.visible = false; W.ball.visible = false; W.resetStumps(); W.mark.visible = W.line.visible = W.ring.visible = false; const me = set.team, ot = me === 'CSK' ? 'MI' : 'CSK'; const list = [[me, me === 'CSK' ? 6 : 4, -.5, 3.0, .25], [ot, ot === 'CSK' ? 6 : 4, .56, 2.4, -.3]]; menuA = list.map(([tm, k, x, z, r]) => { const a = actor(tm, k, 'bat'); a.mirror(false).at(x, z, r); a.play('batIdle', {}); a.k = 14; return a; }); menuA[0].play('batCheer', {}); }
+  if (!menuA.length) { clearField(); ump.root.visible = false; W.ball.visible = false; W.resetStumps(); W.mark.visible = W.line.visible = W.ring.visible = false; const me = set.team, ot = set.opp; const list = [[me, CK.TEAMS[me].cap, -.5, 3.0, .25], [ot, CK.TEAMS[ot].cap, .56, 2.4, -.3]]; menuA = list.map(([tm, k, x, z, r]) => { const a = actor(tm, k, 'bat'); a.mirror(false).at(x, z, r); a.play('batIdle', {}); a.k = 14; return a; }); menuA[0].play('batCheer', {}); }
   const t = G.t * .16; setCam(portrait ? [Math.sin(t) * .7, 1.75, 9.6] : [-2.6 + Math.sin(t) * .4, 1.7, 8.6], portrait ? [0, 1.22, 2.6] : [-1.1, 1.25, 2.6], portrait ? 31 : 27, false, 3, 3);
 }
 
-const Dir = makeScenes({ G, W, scene, R, setCam, actor, clearField, ump, snd, set, pool, ctx, I });
+const Dir = makeScenes({ opp: () => G.m && G.m.ai || set.opp, my: () => G.m && G.m.you || set.team, G, W, scene, R, setCam, actor, clearField, ump, snd, set, pool, ctx, I });
 const aura = new T.Sprite(new T.SpriteMaterial({ map: W.glowTex, color: 0xff8a1f, blending: T.AdditiveBlending, depthWrite: false, opacity: .6 })); aura.scale.set(2.7, 3, 1); aura.visible = false; scene.add(aura);
 // ---------- HUD ----------
 function hud() {
@@ -447,13 +456,18 @@ addEventListener('keydown', e => { if (e.key === '1') setMode('defend'); if (e.k
 
 // ---------- screens ----------
 const sh = $('sh');
-function sheet(html, cls = 'dim') { sh.className = cls; sh.innerHTML = `<div class="box">${html}</div>`; sh.scrollTop = 0; $('hud').classList.add('hid'); sh.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { snd.init(); snd.tick(); acts[b.dataset.go](b); }); }
+function sheet(html, cls = 'dim', keep) { const at = sh.scrollTop; sh.className = cls; sh.innerHTML = `<div class="box">${html}</div>`; sh.scrollTop = keep ? at : 0; $('hud').classList.add('hid'); sh.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { snd.init(); snd.tick(); acts[b.dataset.go](b); }); }
 function closeSheet() { sh.className = 'hid'; sh.innerHTML = ''; $('hud').classList.toggle('hid', G.phase === 'scene'); }
 function menu() {
-  Dir.abort(); Dir.voice.stop(); Dir.dogs = 0; W.moodT = 1; $('vig').classList.add('hid'); W.screen({ big: 'CSK v MI' });
-  G.phase = 'menu'; G.paused = false; G.nets = null; G.m = null; menuA = []; W.setCrowd(set.team); W.clearCracks(); W.power(0); W.stars(null); W.ghost.visible = false; const sv = store.get('save', null), ok = sv && !sv.done && sv.inns && sv.inns.length; W.ads();
-  sheet(`<h1>Five Overs</h1><p style="font-size:21px">CSK v MI under lights.</p><div class="teams">${['CSK', 'MI'].map(t => `<button class="${t} ${set.team === t ? 'on' : ''}" data-go="team" data-t="${t}" aria-pressed="${set.team === t}">${BADGE[t]}<div>${t}<span>${CK.TEAMS[t].short}</span></div></button>`).join('')}</div><div class="seg ovsel">${[5, 10, 20].map(n => `<button data-go="ovs" data-n="${n}" class="${set.overs === n ? 'on' : ''}">${n} overs</button>`).join('')}</div><button class="btn pri" data-go="play">Play match</button>${ok ? `<button class="btn" data-go="resume">Resume: ${CK.inn(sv).bat} ${CK.inn(sv).runs}/${CK.inn(sv).wk} (${CK.overs(CK.inn(sv).balls)})</button>` : ''}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings</button></div>`, 'menu'); W.idle = .12;
+  Dir.abort(); Dir.voice.stop(); Lg.stop(); Dir.dogs = 0; W.moodT = 1; $('vig').classList.add('hid');
+  if (!CK.TEAMS[set.team]) set.team = 'CSK'; if (!CK.TEAMS[set.opp] || set.opp === set.team) set.opp = CK.ALL.find(t => t !== set.team); for (const t of CK.ALL) CK.setXI(t, CK.TEAMS[t].first); clearField(); purge(); G.st = null; G.F = [];
+  G.phase = 'menu'; G.paused = false; G.nets = null; G.m = null; menuA = []; W.setCrowd(set.team, set.opp); W.screen({ big: `${set.team} v ${set.opp}` }); W.clearCracks(); W.power(0); W.stars(null); W.ghost.visible = false; W.ads();
+  const sv = store.get('save', null), ok = sv && !sv.done && sv.xi && sv.inns && sv.inns.length && !(sv.season && !Lg.owns(sv)), cur = Lg.current(), it = (go, n, d) => `<button class="mi" data-go="${go}"><b>${n}</b><span>${d}</span></button>`; let live = '';
+  if (ok) { const i = CK.inn(sv); live += it('resume', 'Resume match', `${sv.a} v ${sv.b}: ${i.bat} ${i.runs}/${i.wk} (${CK.overs(i.balls)})`); } if (cur) live += it('lhub', 'Your ' + cur.name.toLowerCase(), cur.text);
+  sheet(`<h1>Five Overs</h1><div class="mlist">${live ? `<div class="live">${live}</div>` : ''}${it('quick', 'Quick match', 'One game, any two teams')}${it('tleague', 'League', 'Full season with playoffs')}${it('trr', 'Round robin', 'Everyone plays everyone')}${it('tko', 'Knockout', 'Win or go home')}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings</button></div></div>`, 'menu'); W.idle = .12;
 }
+// put two teams on the field and go to the toss
+function startMatch(o) { CK.setXI(o.you, o.xi ? o.xi[o.you] : CK.TEAMS[o.you].first); CK.setXI(o.opp, o.xi ? o.xi[o.opp] : CK.TEAMS[o.opp].first); Dir.abort(); clearField(); purge(); G.st = null; G.F = []; Dir.newTeams(); menuA = []; G.nets = null; G.m = CK.newMatch({ you: o.you, a: o.you, b: o.opp, overs: o.overs }); if (o.season) G.m.season = o.season; W.setCrowd(o.you, o.opp); W.screen({ big: `${o.you} v ${o.opp}` }); toss(); }
 function settings(back) {
   const word = n => n <= 2 ? 'Very easy' : n <= 4 ? 'Easy' : n <= 6 ? 'Normal' : n <= 8 ? 'Hard' : 'Very hard';
   const sl = (id, n, sub) => `<label class="sl"><em id="${id}v">${set[id]} · ${word(set[id])}</em>${n}<input type="range" id="${id}s" min="1" max="10" step="1" value="${set[id]}"><small><span>${sub}</span></small></label>`;
@@ -468,9 +482,10 @@ function afterToss(won) {
   if (won) sheet(`<div class="coin">₹</div><h2>You won the toss</h2><p>Bat first and set a total, or bowl first and chase.</p><div class="two"><button class="btn pri" data-go="first" data-b="1">Bat</button><button class="btn pri" data-go="first" data-b="0">Bowl</button></div>`);
   else { const bat = Math.random() < .4; sheet(`<div class="coin">₹</div><h2>${G.m.ai} won the toss and will ${bat ? 'bat' : 'bowl'}</h2><button class="btn pri" data-go="first" data-b="${bat ? 0 : 1}">${bat ? 'Take the field' : 'Pad up'}</button>`); }
 }
+const bar = t => `style="background:${CK.TEAMS[t].main};color:${CK.TEAMS[t].ink};margin-top:12px"`;
 function showPowers() {
-  const row = p => { const q = PW[p.id]; return `<div class="pwr">${BOLT}<div>${nk(CK.TEAMS[q.team].players[q.who])}: ${q.n}<span>${q.d}</span></div></div>`; }, of = t => G.m.pw.filter(p => PW[p.id].team === t).map(row).join('');
-  sheet(`<h2>Powers this match</h2><p>One use each. Yours light up a button when that player is on strike or bowling.</p><h3 class="${G.m.you}"><span>Yours</span></h3>${of(G.m.you)}<h3 class="${G.m.ai}" style="margin-top:16px"><span>Theirs</span></h3>${of(G.m.ai)}<button class="btn pri" data-go="start">Start match</button>`);
+  const row = p => { const q = PW[p.id]; return `<div class="pwr">${BOLT}<div>${nk(CK.DB[p.pid])}: ${q.n}<span>${q.d}</span></div></div>`; }, of = t => G.m.pw.filter(p => p.team === t).map(row).join('');
+  sheet(`<h2>Powers this match</h2><p>One use each. Yours light up a button when that player is on strike or bowling.</p><h3 ${bar(G.m.you)}><span>Yours</span></h3>${of(G.m.you)}<h3 ${bar(G.m.ai)}><span>Theirs</span></h3>${of(G.m.ai)}<button class="btn pri" data-go="start">Start match</button>`);
 }
 // ---------- simulate ----------
 function simSheet() {
@@ -489,25 +504,25 @@ function runSim(kind) {
   store.set('save', m); if (m.done) return showResult(); clearField();
   sheet(`<h2>Simulated</h2>${lines.map(l => `<div class="simr"><b>${l.t} ${l.o}</b><span class="ovs">${l.b.map(x => `<i class="${x === '4' ? 'f' : x === '6' ? 's' : x === 'W' ? 'w' : ''}">${x}</i>`).join('')}</span><em>${l.s}</em></div>`).join('') || '<p>Nothing left to simulate.</p>'}<button class="btn pri" data-go="simcont">Carry on</button>`);
 }
-function beginInnings(bat) { W.setCrowd(G.m.you); CK.startInnings(G.m, bat); closeSheet(); clearField(); menuA = []; G.del = 0; G.tgt = { x: .1, z: 4.2 }; W.idle = .1; if (G.m.cur === 0) Dir.voice.say('start', { pri: 2 }); else { Dir.voice.say('dew', { pri: 2 }); } newOver(); if (G.m.cur === 1) toast('Dew is in. Spinners get less turn'); }
+function beginInnings(bat) { W.setCrowd(G.m.you, G.m.ai); CK.startInnings(G.m, bat); closeSheet(); clearField(); menuA = []; G.del = 0; G.tgt = { x: .1, z: 4.2 }; W.idle = .1; if (G.m.cur === 0) Dir.voice.say('start', { pri: 2 }); else { Dir.voice.say('dew', { pri: 2 }); } newOver(); if (G.m.cur === 1) toast('Dew is in. Spinners get less turn'); }
 function pickBowler(op) {
-  const i = I(), P = CK.TEAMS[i.bowl].players, kn = { fast: 'Pace', off: 'Off spin', sla: 'Left-arm spin', lws: 'Left-arm wrist spin' };
+  const i = I(), P = CK.TEAMS[i.bowl].players, kn = { fast: 'Pace', off: 'Off spin', sla: 'Left-arm spin', leg: 'Leg spin', lws: 'Left-arm wrist spin' };
   sheet(`<h2>Over ${Math.floor(i.balls / 6) + 1}: who bowls?</h2><p>${CK.TEAMS[i.bat].name} ${i.runs}/${i.wk}${need() != null ? `, need ${need()} off ${ballsLeft()}` : ''}</p>${op.map(k => { const b = P[k].bowl, f = i.bw[k], pw = powerOf(i.bowl, k, 'bowl'); return `<button class="bwl" data-go="bowler" data-k="${k}"><div>${P[k].n}${pw ? `<u>${BOLT}${PW[pw.id].n}</u>` : ''}<span>${b.k === 'fast' && b.hand === 'L' ? 'Left-arm pace' : kn[b.k]}, control ${Math.round(b.acc * 100)}</span></div><em>${f ? `${f.w}/${f.r}` : b.kmh + ' km/h'}</em></button>`; }).join('')}<button class="btn" data-go="simb">Simulate overs</button>`);
 }
 function card() {
-  const m = G.m; return m.inns.map(i => { const P = CK.TEAMS[i.bat].players, Q = CK.TEAMS[i.bowl].players; return `<h3 class="${i.bat}"><span>${CK.TEAMS[i.bat].short}</span><span>${i.runs}/${i.wk} (${CK.overs(i.balls)})</span></h3><table><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr>${i.b.map((b, k) => b.in ? `<tr><td>${P[k].n}${b.out ? `<small>${b.out}</small>` : '<small>not out</small>'}</td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td></tr>` : '').join('')}<tr><td>Extras</td><td>${i.extras}</td><td></td><td></td><td></td></tr></table><table><tr><th>Bowling</th><th>O</th><th>R</th><th>W</th></tr>${Object.entries(i.bw).map(([k, b]) => `<tr><td>${Q[k].n}</td><td>${CK.overs(b.b)}</td><td>${b.r}</td><td><b>${b.w}</b></td></tr>`).join('')}</table>`; }).join('');
+  const m = G.m; return m.inns.map(i => { const P = CK.TEAMS[i.bat].players, Q = CK.TEAMS[i.bowl].players; return `<h3 ${bar(i.bat)}><span>${CK.TEAMS[i.bat].short}</span><span>${i.runs}/${i.wk} (${CK.overs(i.balls)})</span></h3><table><tr><th>Batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr>${i.b.map((b, k) => b.in ? `<tr><td>${P[k].n}${b.out ? `<small>${b.out}</small>` : '<small>not out</small>'}</td><td><b>${b.r}</b></td><td>${b.b}</td><td>${b.f}</td><td>${b.s}</td></tr>` : '').join('')}<tr><td>Extras</td><td>${i.extras}</td><td></td><td></td><td></td></tr></table><table><tr><th>Bowling</th><th>O</th><th>R</th><th>W</th></tr>${Object.entries(i.bw).map(([k, b]) => `<tr><td>${Q[k].n}</td><td>${CK.overs(b.b)}</td><td>${b.r}</td><td><b>${b.w}</b></td></tr>`).join('')}</table>`; }).join('');
 }
 function showBreak() { W.moodT = 1; Dir.voice.say('break', { p: .9 }); const a = G.m.inns[0]; G.phase = 'idle'; G.brk = true; const you = G.m.ai === a.bat; sheet(`<h2>${CK.TEAMS[a.bat].name} make ${a.runs}/${a.wk}</h2><p>${you ? 'You need' : CK.TEAMS[a.bowl].name + ' need'} ${a.runs + 1} to win from ${G.m.overs * 6} balls.</p><button class="btn pri" data-go="second">${you ? 'Start the chase' : 'Defend it'}</button><button class="btn" data-go="bcard">Scorecard</button>`); }
 function showResult() {
-  const d = G.m.done; G.phase = 'idle'; store.set('save', null); const won = d.w === G.m.you; let best = null; W.moodT = 1; $('vig').classList.add('hid'); Dir.voice.say(d.w ? (won ? 'win' : 'lose') : 'tie', { pri: 3 }); G.m.inns.forEach(i => { i.b.forEach((b, k) => { const s = b.r + b.s * 2 + b.f + (b.b && b.r / b.b > 1.8 ? 4 : 0); if (b.r && (!best || s > best.s)) best = { s, n: CK.TEAMS[i.bat].players[k].n, t: `${b.r} off ${b.b}` }; }); Object.entries(i.bw).forEach(([k, b]) => { const s = b.w * 14 - b.r * .5 + 4; if (b.w && (!best || s > best.s)) best = { s, n: CK.TEAMS[i.bowl].players[k].n, t: `${b.w}/${b.r}` }; }); });
-  if (won) { W.cheer = 1.2; W.burst(0, 8, 0, 1.4); snd.roar(true); } sheet(`<h2 style="font-size:46px">${d.w ? (won ? 'You win!' : `${d.w} win`) : 'Match tied'}</h2><p>${d.w ? `${CK.TEAMS[d.w].name} won by ${d.by}.` : 'Nothing between the two sides.'}${best ? ` Player of the match: ${best.n}, ${best.t}.` : ''}</p>${card()}<button class="btn pri" data-go="play">Play again</button><button class="btn" data-go="menu">Menu</button>`);
+  const d = G.m.done, ssn = G.m.season && Lg.owns(G.m); G.phase = 'idle'; store.set('save', null); if (ssn) Lg.record(G.m); const won = d.w === G.m.you; let best = null; W.moodT = 1; $('vig').classList.add('hid'); Dir.voice.say(d.w ? (won ? 'win' : 'lose') : 'tie', { pri: 3 }); G.m.inns.forEach(i => { i.b.forEach((b, k) => { const s = b.r + b.s * 2 + b.f + (b.b && b.r / b.b > 1.8 ? 4 : 0); if (b.r && (!best || s > best.s)) best = { s, n: CK.TEAMS[i.bat].players[k].n, t: `${b.r} off ${b.b}` }; }); Object.entries(i.bw).forEach(([k, b]) => { const s = b.w * 14 - b.r * .5 + 4; if (b.w && (!best || s > best.s)) best = { s, n: CK.TEAMS[i.bowl].players[k].n, t: `${b.w}/${b.r}` }; }); });
+  if (won) { W.cheer = 1.2; W.burst(0, 8, 0, 1.4); snd.roar(true); } sheet(`<h2 style="font-size:46px">${d.w ? (won ? 'You win!' : `${d.w} win`) : 'Match tied'}</h2><p>${d.w ? `${CK.TEAMS[d.w].name} won by ${d.by}.` : 'Nothing between the two sides.'}${best ? ` Player of the match: ${best.n}, ${best.t}.` : ''}</p>${card()}${ssn ? '<button class="btn pri" data-go="lhub">Back to the tournament</button>' : '<button class="btn pri" data-go="again">Play again</button><button class="btn" data-go="menu">Menu</button>'}`);
 }
 const acts = {
-  team(b) { set.team = b.dataset.t; saveSet(); menu(); }, play() { G.nets = null; G.m = CK.newMatch({ you: set.team, overs: set.overs }); toss(); },
+  play() { startMatch({ you: set.team, opp: set.opp, overs: set.overs }); }, again() { startMatch({ you: G.m.you, opp: G.m.ai, overs: G.m.overs }); },
   call() { const c = $('coin'); sh.querySelectorAll('.btn').forEach(b => b.disabled = true); c.classList.add('sp'); Dir.voice.warm(['start', 'toss', 'six', 'four', 'caught', 'bowled']); const won = Math.random() < .5; if (set.scenes) { closeSheet(); menuA = []; Dir.play([Dir.S.toss()], () => afterToss(won)); } else setTimeout(() => afterToss(won), 1050); },
-  first(b) { G.first = b.dataset.b === '1' ? G.m.you : G.m.ai; showPowers(); }, start() { beginInnings(G.first); }, ovs(b) { set.overs = +b.dataset.n; saveSet(); menu(); }, second() { beginInnings(G.m.inns[0].bowl); }, bowler(b) { CK.setBowler(G.m, +b.dataset.k); closeSheet(); prep(); },
-  resume() { G.m = store.get('save', null); W.setCrowd(G.m.you); G.nets = null; closeSheet(); menuA = []; const i = I(), n = i.bat === G.m.ai; G.aiFld = 'normal'; if (i.wk >= 10 || i.balls >= G.m.overs * 6) showBreak(); else if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) newOver(); else prep(); },
-  nets() { G.m = null; closeSheet(); menuA = []; G.nets = { n: 0, k: 0, perf: 0, best: 0, kind: 'fast', st: 0, bowler: 0 }; G.nets.bowler = pickNetBowler(); W.ads(); prep(); },
+  first(b) { G.first = b.dataset.b === '1' ? G.m.you : G.m.ai; showPowers(); }, start() { beginInnings(G.first); }, second() { beginInnings(G.m.inns[0].bowl); }, bowler(b) { CK.setBowler(G.m, +b.dataset.k); closeSheet(); prep(); },
+  resume() { G.m = store.get('save', null); CK.restore(G.m); clearField(); purge(); Dir.newTeams(); G.st = null; G.F = []; W.setCrowd(G.m.you, G.m.ai); G.nets = null; closeSheet(); menuA = []; const i = I(); G.aiFld = 'normal'; if (i.wk >= 10 || i.balls >= G.m.overs * 6) showBreak(); else if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) newOver(); else prep(); },
+  nets() { G.m = null; clearField(); purge(); G.st = null; G.F = []; for (const t of [set.team, set.opp]) CK.setXI(t, CK.TEAMS[t].first); closeSheet(); menuA = []; G.nets = { n: 0, k: 0, perf: 0, best: 0, kind: 'fast', st: 0, bowler: 0 }; G.nets.bowler = pickNetBowler(); W.ads(); prep(); },
   nkind() { G.nets.kind = G.nets.kind === 'spin' ? 'fast' : 'spin'; G.nets.bowler = pickNetBowler(); acts.unpause(); prep(); }, nbat() { G.nets.st = (G.nets.st + 1) % 11; acts.unpause(); prep(); },
   settings() { settings('menu'); }, psettings() { settings('back'); }, back() { pause(); }, menu, unpause() { closeSheet(); G.paused = false; last = performance.now(); }, card() { sheet(`<h2>Scorecard</h2>${card()}<button class="btn pri" data-go="back">Back</button>`); }, bcard() { sheet(`<h2>Scorecard</h2>${card()}<button class="btn pri" data-go="brk">Back</button>`); }, brk() { showBreak(); }, quit() { clearField(); menu(); },
   auto(b) { set.auto = !set.auto; saveSet(); b.setAttribute('aria-pressed', set.auto); },
@@ -541,6 +556,7 @@ function streak() {
   for (let i = 0; i < SK; i++) { const q = skL[Math.min(i, skL.length - 1)], k = Math.max(0, 1 - i / (SK - 1)) * .34, hot = st.sw.heli || G.pwH; q[0].toArray(skP, i * 6); q[1].toArray(skP, i * 6 + 3); for (const o of [0, 3]) { skC[i * 6 + o] = k; skC[i * 6 + o + 1] = k * (hot ? .6 : .97); skC[i * 6 + o + 2] = k * (hot ? .15 : .85); } } skG.attributes.position.needsUpdate = skG.attributes.color.needsUpdate = true; skM.visible = true;
 }
 
+const Lg = makeLeague({ sheet, acts, set, saveSet, store, BADGE, BOLT, G, snd, say: (...x) => Dir.voice.say(...x), startMatch });
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, fc = 0;
 function step(rdt) {
