@@ -42,6 +42,7 @@ const isSpin = b => b.k !== 'fast';
 
 // ---------- deliveries ----------
 // swing: sideways drift in the air (m/s2, + = away from a right-hander on the +x side); turn: sideways speed after pitching (m/s)
+const env = { dew: false };      // dew: the ball grips less for spinners
 function deliveries(bowl, batSide) {
   if (bowl.k === 'fast') return [
     { id: 'seam', n: 'Fast', sp: 1, swing: 0, turn: 0, d: .05 },
@@ -53,7 +54,7 @@ function deliveries(bowl, batSide) {
   // natural turn direction in world x: off spin (right arm) turns +x -> the right-hander's leg side is -x, so it turns toward -x
   const dir = bowl.k === 'off' ? -1 : bowl.k === 'sla' ? 1 : -1;
   const nm = { off: ['Off break', 'Carrom'], sla: ['Orthodox', 'Arm ball'], lws: ['Wrist spin', 'Wrong one'] }[bowl.k];
-  const big = bowl.k === 'lws' ? 1.15 : 1;
+  const big = (bowl.k === 'lws' ? 1.15 : 1) * (env.dew ? .6 : 1);
   return [
     { id: 'stock', n: nm[0], sp: 1, swing: 0, turn: 2.1 * dir * big, d: .16 },
     { id: 'other', n: nm[1], sp: 1.02, swing: 0, turn: (bowl.k === 'sla' ? -.35 : -1.8) * dir * big, d: .24 },
@@ -275,7 +276,7 @@ function dealPowers(overs) {
 function nextBat(m, i) { const left = i.b.map((b, k) => b.in ? -1 : k).filter(k => k >= 0); if (!left.length) return -1; const star = m.overs <= 5 && (m.pw || []).find(p => !p.used && POWERS[p.id].team === i.bat && POWERS[p.id].t === 'bat' && left.includes(POWERS[p.id].who)); return star ? POWERS[star.id].who : left[0]; }
 // ---------- one simulated ball, both sides played by the computer ----------
 function simBall(m, set) {
-  const i = inn(m); if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) setBowler(m, pick(bowlerOptions(m)));
+  env.dew = m.cur === 1; const i = inn(m); if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) setBowler(m, pick(bowlerOptions(m)));
   if (i.ovEnd) { i.over = []; i.ovEnd = false; }
   const bt = TEAMS[i.bat].players[i.st], Q = TEAMS[i.bowl].players, bo = Q[i.bowler].bowl, side = bt.hand === 'R' ? 1 : -1, spin = isSpin(bo), mine = i.bat === m.you, lw = levelBowl(set.bowl), ballsLeft = m.overs * 6 - i.balls, need = m.target != null && m.cur === 1 ? m.target - i.runs : null, wk = TEAMS[i.bowl].wk;
   const a = aiDelivery(bo, side, { ballsLeft, acc: mine ? lw.acc : 1 }), ball = makeBall(relOf(bo), a.target, a.kmh, a.del, spin), names = Q.map((_, k) => k).filter(k => k !== i.bowler && k !== wk);
@@ -332,6 +333,6 @@ const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) });
 const levelBowl = n => ({ time: lv(n, .36, .5, .7), win: lv(n, 1.5, 1.06, .78), acc: lv(n, .6, 1, 1.3), auto: lv(n, .035, .055, .08) });
-return { G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
+return { env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;
