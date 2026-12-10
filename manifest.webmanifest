@@ -1,13 +1,1 @@
-{
-  "name": "House Blostron",
-  "short_name": "Blostron",
-  "start_url": "./",
-  "scope": "./",
-  "display": "fullscreen",
-  "background_color": "#312b85",
-  "theme_color": "#312b85",
-  "icons": [
-    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
-  ]
-}
+{"name":"Five Overs","short_name":"Five Overs","start_url":"./","display":"fullscreen","background_color":"#0c1330","theme_color":"#0c1330","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}

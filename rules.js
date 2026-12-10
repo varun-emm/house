@@ -1,0 +1,293 @@
+// Cricket rules, physics and AI. No graphics in here, so it can be simulated in node.
+const CK = (() => {
+const G = 9.81, DRAG = 0.0071, STUMP_Z = 10.06, CREASE_Z = 8.84, CZ = 8.45, ROPE = 62, BALL_R = 0.036;
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const gauss = (s = 1) => s * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random());
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- squads ----------
+// bat = skill 0..1, pow = hitting power, bowl.k: fast | off | sla (left-arm spin) | lws (left-arm wrist spin)
+const P = (n, s, num, bat, pow, hand, look, bowl) => ({ n, s, num, bat, pow, hand, look, bowl });
+const TEAMS = {
+  CSK: { id: 'CSK', name: 'Chennai Super Kings', short: 'Chennai', main: '#ffe234', dark: '#b98a00', ink: '#1a1500', accent: '#1f4f3a', trim: '#e2483a', pants: '#ffd92b', wk: 6, cap: 2, players: [
+    P('Sanju Samson', 'SAMSON', '', .84, .96, 'R', { skin: 3, beard: 1 }),
+    P('Ayush Mhatre', 'MHATRE', '', .76, .9, 'R', { skin: 2, beard: 0 }),
+    P('Ruturaj Gaikwad', 'GAIKWAD', '31', .86, .88, 'R', { skin: 2, beard: 1 }),
+    P('Dewald Brevis', 'BREVIS', '', .82, 1.06, 'R', { skin: 0, beard: 0, hair: 1 }),
+    P('Shivam Dube', 'DUBE', '25', .78, 1.1, 'L', { skin: 2, beard: 1 }, { k: 'fast', hand: 'R', kmh: 128, acc: .6 }),
+    P('Prashant Veer', 'VEER', '', .66, .92, 'L', { skin: 3, beard: 1 }, { k: 'sla', hand: 'L', kmh: 88, acc: .68 }),
+    P('MS Dhoni', 'DHONI', '7', .78, 1.06, 'R', { skin: 3, beard: 1, grey: 1 }),
+    P('Jamie Overton', 'OVERTON', '', .6, 1.0, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'R', kmh: 142, acc: .7 }),
+    P('Noor Ahmad', 'NOOR', '', .34, .7, 'R', { skin: 1, beard: 1 }, { k: 'lws', hand: 'L', kmh: 90, acc: .84 }),
+    P('Matt Henry', 'HENRY', '', .36, .75, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'R', kmh: 139, acc: .8 }),
+    P('Khaleel Ahmed', 'KHALEEL', '', .22, .6, 'R', { skin: 2, beard: 1 }, { k: 'fast', hand: 'L', kmh: 138, acc: .76 }),
+  ]},
+  MI: { id: 'MI', name: 'Mumbai Indians', short: 'Mumbai', main: '#0f5fc4', dark: '#073a80', ink: '#ffffff', accent: '#f2f5fb', trim: '#ff7a4d', pants: '#0d55b0', wk: 1, cap: 4, players: [
+    P('Rohit Sharma', 'ROHIT', '45', .85, 1.02, 'R', { skin: 2, beard: 1 }),
+    P('Quinton de Kock', 'DE KOCK', '', .82, .98, 'L', { skin: 0, beard: 0, hair: 1 }),
+    P('Suryakumar Yadav', 'SURYA', '63', .88, 1.02, 'R', { skin: 3, beard: 1 }),
+    P('Tilak Varma', 'TILAK', '', .83, .96, 'L', { skin: 3, beard: 1 }),
+    P('Hardik Pandya', 'HARDIK', '33', .79, 1.1, 'R', { skin: 3, beard: 1 }, { k: 'fast', hand: 'R', kmh: 136, acc: .72 }),
+    P('Will Jacks', 'JACKS', '', .78, 1.02, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'off', hand: 'R', kmh: 89, acc: .62 }),
+    P('Naman Dhir', 'DHIR', '', .68, .94, 'R', { skin: 2, beard: 1 }),
+    P('Mitchell Santner', 'SANTNER', '', .62, .88, 'L', { skin: 0, beard: 0, hair: 1 }, { k: 'sla', hand: 'L', kmh: 87, acc: .85 }),
+    P('Deepak Chahar', 'CHAHAR', '', .5, .85, 'R', { skin: 2, beard: 1 }, { k: 'fast', hand: 'R', kmh: 132, acc: .74 }),
+    P('Trent Boult', 'BOULT', '18', .3, .7, 'R', { skin: 0, beard: 1, hair: 1 }, { k: 'fast', hand: 'L', kmh: 138, acc: .82 }),
+    P('Jasprit Bumrah', 'BUMRAH', '93', .2, .6, 'R', { skin: 3, beard: 1 }, { k: 'fast', hand: 'R', kmh: 142, acc: .95 }),
+  ]}
+};
+const bowlersOf = t => TEAMS[t].players.map((p, i) => p.bowl ? i : -1).filter(i => i >= 0);
+const isSpin = b => b.k !== 'fast';
+
+// ---------- deliveries ----------
+// swing: sideways drift in the air (m/s2, + = away from a right-hander on the +x side); turn: sideways speed after pitching (m/s)
+function deliveries(bowl, batSide) {
+  if (bowl.k === 'fast') return [
+    { id: 'seam', n: 'Fast', sp: 1, swing: 0, turn: 0, d: .05 },
+    { id: 'out', n: 'Swing away', sp: .97, swing: 7 * batSide, turn: .5 * batSide, d: .14 },
+    { id: 'in', n: 'Swing in', sp: .97, swing: -7 * batSide, turn: -.5 * batSide, d: .14 },
+    { id: 'cut', n: 'Cutter', sp: .92, swing: 0, turn: 2.0 * (bowl.hand === 'R' ? -1 : 1), d: .17 },
+    { id: 'slow', n: 'Slower', sp: .74, swing: 0, turn: 0, d: .3 },
+  ];
+  // natural turn direction in world x: off spin (right arm) turns +x -> the right-hander's leg side is -x, so it turns toward -x
+  const dir = bowl.k === 'off' ? -1 : bowl.k === 'sla' ? 1 : -1;
+  const nm = { off: ['Off break', 'Carrom'], sla: ['Orthodox', 'Arm ball'], lws: ['Wrist spin', 'Wrong one'] }[bowl.k];
+  const big = bowl.k === 'lws' ? 1.15 : 1;
+  return [
+    { id: 'stock', n: nm[0], sp: 1, swing: 0, turn: 2.1 * dir * big, d: .16 },
+    { id: 'other', n: nm[1], sp: 1.02, swing: 0, turn: (bowl.k === 'sla' ? -.35 : -1.8) * dir * big, d: .24 },
+    { id: 'flight', n: 'Flighted', sp: .84, swing: 0, turn: 2.8 * dir * big, d: .2 },
+    { id: 'quick', n: 'Quicker', sp: 1.18, swing: 0, turn: .9 * dir * big, d: .15 },
+  ];
+}
+// Build an analytic ball flight from release point to pitching point and on to the stumps.
+function makeBall(rel, target, kmh, del, spin) {
+  const vz = kmh / 3.6 * .97, T = (target.z - rel.z) / vz, ax = del.swing || 0;
+  const vx = (target.x - rel.x - .5 * ax * T * T) / T, vy = (BALL_R - rel.y + .5 * G * T * T) / T;
+  const vyb = vy - G * T, e = spin ? .6 : .5, keep = spin ? .78 : .86;
+  const ball = { rel, target, kmh, del, spin, T, vx2: vx + ax * T + (del.turn || 0) * (spin ? 1 : .9), vy2: -vyb * e, vz2: vz * keep };
+  ball.pos = (t, o = {}) => {
+    if (t <= T) { o.x = rel.x + vx * t + .5 * ax * t * t; o.y = rel.y + vy * t - .5 * G * t * t; o.z = rel.z + vz * t; }
+    else {
+      const u = t - T; o.x = target.x + ball.vx2 * u; o.z = target.z + ball.vz2 * u;
+      const tb = 2 * ball.vy2 / G;
+      if (u < tb) o.y = BALL_R + ball.vy2 * u - .5 * G * u * u;
+      else { const w = u - tb, v = ball.vy2 * .45, t2 = 2 * v / G; o.y = w < t2 ? BALL_R + v * w - .5 * G * w * w : BALL_R; }
+    }
+    return o;
+  };
+  ball.timeAt = z => z <= target.z ? (z - rel.z) / vz : T + (z - target.z) / ball.vz2;
+  ball.tc = ball.timeAt(CZ); ball.c = ball.pos(ball.tc);
+  ball.ts = ball.timeAt(STUMP_Z - .05); ball.s = ball.pos(ball.ts);
+  ball.hitsStumps = Math.abs(ball.s.x) < .15 && ball.s.y < .745;
+  return ball;
+}
+const isWide = (ball, side) => { const x = ball.pos(ball.timeAt(CREASE_Z)).x * side; return x > 1.05 || x < -.78 || ball.s.y > 2.35; };
+function lengthName(z, spin) { if (z > 8.1) return 'Yorker'; if (z > (spin ? 6.9 : 5.9)) return 'Full'; if (z > (spin ? 4.6 : 2.4)) return 'Good length'; return z > -.6 || spin ? 'Short' : 'Bouncer'; }
+
+// where to pitch it so that it reaches the batter on a given line
+const relOf = bowl => ({ x: bowl.hand === 'R' ? .45 : -.45, y: 2.2, z: -8.8 });
+function aimFor(bowl, del, z, kmh, want) {
+  const at = tx => { const b = makeBall(relOf(bowl), { x: tx, z }, kmh, del, isSpin(bowl)); return b.pos(b.timeAt(CREASE_Z)).x; };
+  const p = at(0), q = at(1) - p; return (want - p) / q;
+}
+// AI bowler choosing what to bowl at the user
+function aiDelivery(bowl, batSide, ctx) {
+  const spin = isSpin(bowl), ds = deliveries(bowl, batSide), death = ctx.ballsLeft <= 10;
+  let del = rnd() < .42 ? ds[0] : pick(ds); let z, r = rnd();
+  if (spin) z = r < .6 ? rnd(4.9, 6.6) : r < .85 ? rnd(6.6, 8) : rnd(3, 4.6);
+  else if (r < (death ? .3 : .12)) z = rnd(8.1, 8.8);
+  else if (r < .4) z = rnd(6, 7.6);
+  else if (r < .8) z = rnd(2.6, 5.2);
+  else z = rnd(-2.2, .8);
+  const acc = Math.min(.98, bowl.acc * (ctx.acc || 1)), sd = .32 - .16 * acc; let x = (.2 + gauss(sd)) * batSide;
+  if (rnd() < .22) x -= .34 * batSide;
+  if (rnd() < .035) x = rnd(1.15, 1.35) * batSide;
+  z = clamp(z + gauss(.6 - .4 * acc), -3, 8.9);
+  const kmh = bowl.kmh * del.sp * rnd(.97, 1.03);
+  return { del, target: { x: clamp(aimFor(bowl, del, z, kmh, x), -1.4, 1.4), z }, kmh };
+}
+
+// ---------- batting ----------
+const MODES = {
+  defend: { n: 'Defend', win: 1.45 }, drive: { n: 'Drive', win: 1 }, shot: { n: 'Shot', win: .84 }
+};
+const BASE = { P: .038, G: .09, B: .165 };
+function windows(batter, mode, winMul) {
+  const k = (.74 + .34 * batter.bat) * MODES[mode].win * winMul;
+  return { P: BASE.P * k, G: BASE.G * k, B: BASE.B * k };
+}
+// how well the chosen direction suits where the ball is
+function shotMatch(theta, side, c, mode) {
+  const o = Math.sin(theta) * side, f = Math.cos(theta), l = c.x * side + .32;     // l: distance outside the batter's body
+  const lineIdeal = clamp((l - .38) / .5, -1, 1), short = c.y > .85, full = c.y < .3;
+  let pen = .3 * clamp(Math.abs(o - lineIdeal) - .75, 0, 1.2);
+  const fi = short ? -.1 : full ? .75 : .45;
+  pen += .24 * clamp(Math.abs(f - fi) - .65, 0, 1.4);
+  if (mode === 'shot' && c.y < .16) pen += .22;         // lofting a yorker
+  if (short && mode === 'defend') pen += .05;
+  return clamp(1 - pen, .42, 1);
+}
+// Turns timing + direction into what comes off the bat
+function resolveHit({ theta, mode, err, win, batter, c, side }) {
+  const a = Math.abs(err), early = err < 0, pow = batter.pow;
+  let label, tq, band;
+  if (a <= win.P) { band = 'P'; label = 'Perfect'; tq = 1 - .08 * a / win.P; }
+  else if (a <= win.G) { band = 'G'; label = 'Good'; tq = .9 - .24 * (a - win.P) / (win.G - win.P); }
+  else if (a <= win.B) { band = 'B'; label = early ? 'Early' : 'Late'; tq = .56 - .3 * (a - win.G) / (win.B - win.G); }
+  else return { kind: 'miss', label: early ? 'Too early' : 'Too late' };
+  const m = shotMatch(theta, side, c, mode); let q = clamp(tq * m + gauss(.03), .1, 1);
+  if (band === 'P' && m < .7) label = 'Wrong shot'; 
+  const bad = band === 'B', off = Math.sin(theta) * side;
+  // edges
+  if (bad && rnd() < (mode === 'defend' ? .18 : mode === 'shot' ? .36 : .3)) {
+    if (!early) { const ang = side * rnd(2.3, 2.95), v = rnd(19, 29), el = rnd(0, .34); return { kind: 'edge', label: 'Edged', q, v: vec(ang, v, el) }; }
+    const r = rnd();
+    if (r < .12 && c.y < .75) return { kind: 'chop', label: 'Chopped on', q };
+    if (r < .45) return { kind: 'edge', label: 'Inside edge', q, v: vec(-side * rnd(2.5, 2.95), rnd(14, 22), rnd(-.06, .1)) };
+    return { kind: 'edge', label: 'Top edge', q, v: vec(theta + rnd(-1.1, 1.1), rnd(15, 22), rnd(.9, 1.3)) };
+  }
+  const drift = (early ? -1 : 1) * side * (a / win.B) * .62;       // early drags to leg, late slices to off
+  const th = theta + drift + gauss(band === 'P' ? .035 : .075);
+  let v, el;
+  if (mode === 'defend') { v = rnd(2.5, 6) + (bad ? 2 : 0); el = bad && rnd() < .16 ? rnd(.2, .5) : rnd(-.25, -.02); }
+  else if (mode === 'drive') {
+    v = 12 + 23 * q * (.6 + .4 * pow); el = band === 'P' ? rnd(-.03, .08) : band === 'G' ? rnd(-.05, .17) : rnd(.02, .46);
+    if (m < .75) el += rnd(0, .16);
+  } else {
+    v = 15 + 22 * q * (.5 + .5 * pow); el = band === 'P' ? rnd(.5, .66) : band === 'G' ? rnd(.42, .78) : rnd(.6, 1.15);
+  }
+  const behind = Math.cos(th) < -.35; if (behind && mode !== 'defend') v *= .86;
+  return { kind: 'hit', label, q, v: vec(th, v, el), band };
+}
+const vec = (th, v, el) => ({ x: Math.sin(th) * Math.cos(el) * v, y: Math.sin(el) * v, z: -Math.cos(th) * Math.cos(el) * v });
+
+// ---------- ball after the hit ----------
+function simulate(p0, v0, dt = 1 / 60) {
+  const s = []; let x = p0.x, y = p0.y, z = p0.z, vx = v0.x, vy = v0.y, vz = v0.z, b = 0, roll = false, t = 0, out = null;
+  for (let i = 0; i < 660; i++) {
+    const r = Math.hypot(x, z); s.push({ x, y, z, b, t, v: Math.hypot(vx, vz), r });
+    if (out === null && r >= ROPE) out = { i, six: b === 0 && y > .05 };
+    if (out && i > out.i + 70) break;
+    if (!roll) {
+      const sp = Math.hypot(vx, vy, vz), k = DRAG * sp * dt; vx -= vx * k; vz -= vz * k; vy -= vy * k + G * dt;
+      x += vx * dt; y += vy * dt; z += vz * dt;
+      if (y < BALL_R) { y = BALL_R; b++; if (vy > -1.5) { roll = true; vy = 0; } else { vy *= -.42; vx *= .82; vz *= .82; } }
+    } else {
+      const sp = Math.hypot(vx, vz); if (sp < .25) break;
+      const d = (1.9 + .085 * sp) * dt / sp; vx -= vx * Math.min(1, d); vz -= vz * Math.min(1, d); x += vx * dt; z += vz * dt;
+    }
+    t += dt;
+  }
+  return { s, out, carry: Math.hypot((s.find(q => q.b > 0) || s[s.length - 1]).x, (s.find(q => q.b > 0) || s[s.length - 1]).z - CZ) };
+}
+// fielding positions for a right-hander (off side = +x)
+const FIELDS = {
+  attack: { n: 'Attacking', pos: [[2.4, 18.6, 'slip'], [25, 6, 'point'], [21, -9, 'cover'], [10, -21, 'mid-off'], [-10, -21, 'mid-on'], [-23, -4, 'midwicket'], [-47, 22, 'deep square'], [-20, -49, 'long-on'], [41, -33, 'deep cover']] },
+  normal: { n: 'Balanced', pos: [[25, 8, 'point'], [23, -7, 'cover'], [11, -20, 'mid-off'], [-24, 0, 'midwicket'], [-18, -51, 'long-on'], [-49, -18, 'deep midwicket'], [-36, 41, 'fine leg'], [50, -14, 'deep cover'], [26, 46, 'third man']] },
+  defend: { n: 'Defensive', pos: [[19, 21, 'short third'], [24, 4, 'point'], [-21, 24, 'short fine'], [-23, -5, 'midwicket'], [47, -24, 'deep cover'], [18, -51, 'long-off'], [-18, -51, 'long-on'], [-46, -26, 'deep midwicket'], [-53, 10, 'deep square']] }
+};
+function fieldSetup(name, side, spin) {
+  return FIELDS[name].pos.map(([x, z, n]) => ({ x: (n === 'slip' && spin ? 1.5 : x) * side, z: n === 'slip' && spin ? 12.6 : z, n }));
+}
+// who gets to the ball first, and how comfortable it is
+function planFielding(sim, fielders, t0 = 0) {
+  const end = sim.out ? sim.out.i : sim.s.length; let best = null, bestCatch = null;
+  fielders.forEach((f, idx) => {
+    if (f.skip) return; let groundDone = false;
+    for (let k = Math.max(2, Math.round(t0 * 60)); k < end; k++) {
+      const q = sim.s[k], t = q.t - t0; if (q.r > ROPE - .4) continue;
+      const d = Math.hypot(f.x - q.x, f.z - q.z), need = f.react + Math.max(0, d - .9) / f.sp, slack = t - need;
+      const dive = slack < 0 && t - (f.react + Math.max(0, d - 2.1) / f.sp) >= 0;
+      if (slack < 0 && !dive) continue;
+      if (q.b === 0) { if (q.y > 2.35 || q.y < .12) { if (q.y > 2.35) continue; } 
+        const c = { idx, k, t, dive, slack, catch: true, v: q.v, d }; if (!bestCatch || slack - (dive ? 2 : 0) > bestCatch.slack - (bestCatch.dive ? 2 : 0)) bestCatch = c; }
+      else if (!groundDone && q.y < 1.6) { groundDone = true; const c = { idx, k, t, dive, slack, catch: false, v: q.v, d }; if (!best || c.k < best.k) best = c; }
+    }
+  });
+  if (bestCatch) {
+    const c = bestCatch; let p = c.dive ? .42 : .9 + clamp(c.slack, 0, .6) * .13; if (c.t < .75) p *= .55 + .4 * c.t; if (c.v > 30) p *= .85;
+    c.p = clamp(p, .08, .98); return c;
+  }
+  if (best) best.p = best.dive ? .72 : .965; return best;
+}
+const RUN_T = 2.72;
+function runsFor(tField, throwDist, aggr = .3) {
+  const tb = tField + .75 + throwDist / 25; let n = 0, risk = null;
+  while (n < 3) { const slack = tb - (n + 1) * RUN_T; if (slack > .12) n++; else { if (slack > -.34 && rnd() < aggr * .34) risk = { run: n + 1, p: clamp(.3 - slack * .75, .18, .6) }; break; } }
+  return { n, risk, tb };
+}
+
+// ---------- AI batting ----------
+function aiBat(ball, ctx) {
+  const { batter, side, ballsLeft, wktsLeft, need, hist, skill } = ctx, del = ball.del, z = ball.target.z, spin = ball.spin;
+  const x = ball.c.x * side; let d = 0;
+  d += spin ? (z > 7.2 ? .12 : z > 4.4 ? .3 : .08) : z > 8.05 ? .5 : z > 6 ? .1 : z > 2.2 ? .3 : z > -.8 ? .18 : .34;
+  d += x > -.12 && x < .4 ? .14 : x > .8 ? .06 : 0;
+  const last = hist[hist.length - 1], rep = hist.slice(-4).filter(h => h.id === del.id && Math.abs(h.z - z) < 1.3 && Math.abs(h.x - ball.target.x) < .3).length;
+  d += del.id === 'slow' ? (last && last.id === 'slow' ? .06 : .3) : del.d; d += spin ? 0 : clamp((ball.kmh - 132) / 110, -.06, .12); d -= .17 * rep;
+  if (last && Math.abs(last.z - z) > 4) d += .08;
+  d = clamp(d + (ball.bonus || 0), 0, 1);
+  if (isWide(ball, side)) return { leave: true, d };
+  const rr = need != null ? need / Math.max(1, ballsLeft) : 1.75, push = clamp((rr - 1) * .45 + (ballsLeft < 12 ? .14 : 0) + (wktsLeft > 6 ? .1 : wktsLeft < 3 ? -.12 : 0), .05, .75) * (.55 + .5 * batter.pow);
+  let mode; const r = rnd(), loft = clamp(push * (1.05 - d * .75), .03, .75), def = clamp(.3 * d + .06 - push * .25, .02, .32);
+  mode = r < loft ? 'shot' : r > 1 - def ? 'defend' : 'drive';
+  // look for a gap that suits the ball
+  let best = null; const fl = ctx.fielders || [];
+  for (let i = 0; i < 18; i++) {
+    const th = rnd(-Math.PI * .92, Math.PI * .92), m = shotMatch(th, side, ball.c, mode); let gap = .7;
+    for (const f of fl) { const a = Math.atan2(f.x, -(f.z - CZ)), df = Math.abs(Math.atan2(Math.sin(a - th), Math.cos(a - th))); gap = Math.min(gap, mode === 'shot' && Math.hypot(f.x, f.z) < 35 ? .7 : df); }
+    const sc = m * 1.5 + gap * (.35 + .5 * batter.bat) + rnd(.35); if (!best || sc > best.sc) best = { th, sc };
+  }
+  const sig = (.036 + .098 * d + .048 * (1 - batter.bat)) * (skill || 1), bias = del.id === 'slow' && !(last && last.id === 'slow') ? -.045 : del.sp > 1.1 ? .02 : 0;
+  return { theta: best.th, mode, err: gauss(sig) + bias, d };
+}
+
+// ---------- match book-keeping (plain data, safe to store) ----------
+function newInnings(bat, bowl) {
+  return { bat, bowl, runs: 0, wk: 0, balls: 0, extras: 0, b: TEAMS[bat].players.map(() => ({ r: 0, b: 0, f: 0, s: 0, out: null, in: false })), bw: {}, st: 0, ns: 1, next: 2, over: [], bowler: -1, prev: -1, freehit: false, hist: [], fow: [] };
+}
+function newMatch({ you, overs = 5 }) { return { you, ai: you === 'CSK' ? 'MI' : 'CSK', overs, inns: [], cur: -1, target: null, done: null }; }
+const inn = m => m.inns[m.cur];
+function startInnings(m, bat) { const bowl = bat === 'CSK' ? 'MI' : 'CSK'; m.inns.push(newInnings(bat, bowl)); m.cur = m.inns.length - 1; const i = inn(m); i.b[0].in = i.b[1].in = true; if (m.cur === 1) m.target = m.inns[0].runs + 1; }
+function setBowler(m, idx) { const i = inn(m); i.bowler = idx; if (!i.bw[idx]) i.bw[idx] = { b: 0, r: 0, w: 0 }; }
+const bowlerOptions = m => { const i = inn(m); return bowlersOf(i.bowl).filter(x => !(i.bw[x] && i.bw[x].b >= 6 * Math.ceil(m.overs / 5)) && x !== i.prev); };
+// res: {runs, bat, wide, noball, four, six, out:{how, who:'st'|'ns', by}}
+function applyBall(m, res) {
+  const i = inn(m), bw = i.bw[i.bowler], st = i.b[i.st]; const ev = {};
+  const legal = !res.wide && !res.noball; let total = res.runs + (res.wide || res.noball ? 1 : 0);
+  i.runs += total; if (res.wide || res.noball) i.extras++; if (!res.bat) i.extras += res.runs;
+  bw.r += res.bat ? total : (res.wide || res.noball ? total : 0);
+  if (!res.wide) st.b++; if (res.bat) { st.r += res.runs; if (res.four) st.f++; if (res.six) st.s++; }
+  if (legal) { i.balls++; bw.b++; }
+  let tag = res.wide ? 'wd' : res.noball ? 'nb' : String(res.runs);
+  const runOut = res.out && res.out.how === 'run out';
+  if (res.runs % 2) { const t = i.st; i.st = i.ns; i.ns = t; }
+  if (res.out) {
+    // who is gone: named by player index at the moment of the ball
+    const who = res.out.idx; i.b[who].out = res.out.text; i.wk++; if (!runOut) bw.w++; tag = 'W'; i.fow.push({ r: i.runs, b: i.balls, who });
+    if (i.next < 11) { i.b[i.next].in = true; if (i.st === who) i.st = i.next; else i.ns = i.next; i.next++; ev.newBat = true; }
+  }
+  i.over.push(tag);
+  i.freehit = res.noball ? true : res.wide ? i.freehit : false;
+  if (legal && i.balls % 6 === 0) { ev.over = true; const t = i.st; i.st = i.ns; i.ns = t; i.prev = i.bowler; }
+  const chased = m.target != null && m.cur === 1 && i.runs >= m.target;
+  if (i.wk >= 10 || i.balls >= m.overs * 6 || chased) {
+    ev.innings = true;
+    if (m.cur === 1) {
+      const a = m.inns[0], w = i.runs >= m.target ? i.bat : i.runs === m.target - 1 ? null : a.bat;
+      m.done = { w, by: !w ? 'Match tied' : w === i.bat ? `${10 - i.wk} wicket${10 - i.wk === 1 ? '' : 's'}` : `${m.target - 1 - i.runs} run${m.target - 1 - i.runs === 1 ? '' : 's'}` }; ev.match = true;
+    }
+  }
+  return ev;
+}
+const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
+
+// sliders run 1..10. bat: how well the AI bats. bowl: how hard the AI's bowling is to face.
+const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
+const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) });
+const levelBowl = n => ({ time: lv(n, .36, .5, .7), win: lv(n, 1.5, 1.06, .78), acc: lv(n, .6, 1, 1.3), auto: lv(n, .035, .055, .08) });
+return { G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, applyBall, overs };
+})();
+if (typeof module !== 'undefined') module.exports = CK;
