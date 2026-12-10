@@ -164,14 +164,15 @@ function resolveHit({ theta, mode, err, win, batter, c, side }) {
 const vec = (th, v, el) => ({ x: Math.sin(th) * Math.cos(el) * v, y: Math.sin(el) * v, z: -Math.cos(th) * Math.cos(el) * v });
 
 // ---------- ball after the hit ----------
-function simulate(p0, v0, dt = 1 / 60) {
+function simulate(p0, v0, o = {}) {
+  const dt = 1 / 60, dr = o.drag === undefined ? DRAG : o.drag;
   const s = []; let x = p0.x, y = p0.y, z = p0.z, vx = v0.x, vy = v0.y, vz = v0.z, b = 0, roll = false, t = 0, out = null;
   for (let i = 0; i < 660; i++) {
     const r = Math.hypot(x, z); s.push({ x, y, z, b, t, v: Math.hypot(vx, vz), r });
     if (out === null && r >= ROPE) out = { i, six: b === 0 && y > .05 };
-    if (out && i > out.i + 70) break;
+    if (out && (o.far ? b > 0 : i > out.i + 70)) break;
     if (!roll) {
-      const sp = Math.hypot(vx, vy, vz), k = DRAG * sp * dt; vx -= vx * k; vz -= vz * k; vy -= vy * k + G * dt;
+      const sp = Math.hypot(vx, vy, vz), k = dr * sp * dt; vx -= vx * k; vz -= vz * k; vy -= vy * k + G * dt;
       x += vx * dt; y += vy * dt; z += vz * dt;
       if (y < BALL_R) { y = BALL_R; b++; if (vy > -1.5) { roll = true; vy = 0; } else { vy *= -.42; vx *= .82; vz *= .82; } }
     } else {
@@ -230,7 +231,7 @@ function aiBat(ball, ctx) {
   if (last && Math.abs(last.z - z) > 4) d += .08;
   d = clamp(d + (ball.bonus || 0), 0, 1);
   if (isWide(ball, side)) return { leave: true, d };
-  const rr = need != null ? need / Math.max(1, ballsLeft) : 1.75, push = clamp((rr - 1) * .45 + (ballsLeft < 12 ? .14 : 0) + (wktsLeft > 6 ? .1 : wktsLeft < 3 ? -.12 : 0), .05, .75) * (.55 + .5 * batter.pow);
+  const rr = need != null ? need / Math.max(1, ballsLeft) : ctx.par || 1.75, push = clamp((rr - 1) * .45 + (ballsLeft < 12 ? .14 : 0) + (wktsLeft > 6 ? .1 : wktsLeft < 3 ? -.12 : 0), .05, .75) * (.55 + .5 * batter.pow);
   let mode; const r = rnd(), loft = clamp(push * (1.05 - d * .75), .03, .75), def = clamp(.3 * d + .06 - push * .25, .02, .32);
   mode = r < loft ? 'shot' : r > 1 - def ? 'defend' : 'drive';
   // look for a gap that suits the ball
@@ -240,7 +241,7 @@ function aiBat(ball, ctx) {
     for (const f of fl) { const a = Math.atan2(f.x, -(f.z - CZ)), df = Math.abs(Math.atan2(Math.sin(a - th), Math.cos(a - th))); gap = Math.min(gap, mode === 'shot' && Math.hypot(f.x, f.z) < 35 ? .7 : df); }
     const sc = m * 1.5 + gap * (.35 + .5 * batter.bat) + rnd(.35); if (!best || sc > best.sc) best = { th, sc };
   }
-  const sig = (.036 + .098 * d + .048 * (1 - batter.bat)) * (skill || 1), bias = del.id === 'slow' && !(last && last.id === 'slow') ? -.045 : del.sp > 1.1 ? .02 : 0;
+  const sig = (.036 + .098 * d + .048 * (1 - batter.bat)) * (skill || 1) * (ctx.care || 1), bias = del.id === 'slow' && !(last && last.id === 'slow') ? -.045 : del.sp > 1.1 ? .02 : 0;
   return { theta: best.th, mode, err: gauss(sig) + bias, d };
 }
 
@@ -248,11 +249,54 @@ function aiBat(ball, ctx) {
 function newInnings(bat, bowl) {
   return { bat, bowl, runs: 0, wk: 0, balls: 0, extras: 0, b: TEAMS[bat].players.map(() => ({ r: 0, b: 0, f: 0, s: 0, out: null, in: false })), bw: {}, st: 0, ns: 1, next: 2, over: [], bowler: -1, prev: -1, freehit: false, hist: [], fow: [] };
 }
-function newMatch({ you, overs = 5 }) { return { you, ai: you === 'CSK' ? 'MI' : 'CSK', overs, inns: [], cur: -1, target: null, done: null }; }
+function newMatch({ you, overs = 5 }) { return { you, ai: you === 'CSK' ? 'MI' : 'CSK', overs, pw: dealPowers(overs), inns: [], cur: -1, target: null, done: null }; }
 const inn = m => m.inns[m.cur];
 function startInnings(m, bat) { const bowl = bat === 'CSK' ? 'MI' : 'CSK'; m.inns.push(newInnings(bat, bowl)); m.cur = m.inns.length - 1; const i = inn(m); i.b[0].in = i.b[1].in = true; if (m.cur === 1) m.target = m.inns[0].runs + 1; }
 function setBowler(m, idx) { const i = inn(m); i.bowler = idx; if (!i.bw[idx]) i.bw[idx] = { b: 0, r: 0, w: 0 }; }
-const bowlerOptions = m => { const i = inn(m); return bowlersOf(i.bowl).filter(x => !(i.bw[x] && i.bw[x].b >= 6 * Math.ceil(m.overs / 5)) && x !== i.prev); };
+const bowlerOptions = m => { const i = inn(m), all = bowlersOf(i.bowl).filter(x => x !== i.prev), ok = all.filter(x => !(i.bw[x] && i.bw[x].b >= 6 * Math.ceil(m.overs / 5))); return ok.length ? ok : all; };
+const nick = p => p.s === 'DE KOCK' ? 'de Kock' : p.s[0] + p.s.slice(1).toLowerCase();
+const par = m => m.overs >= 20 ? 1.4 : m.overs >= 10 ? 1.55 : 1.75, care = m => m.overs >= 20 ? .72 : m.overs >= 10 ? .84 : 1;
+const inningsOver = m => { const i = inn(m); return i.wk >= 10 || i.balls >= m.overs * 6 || (m.target != null && m.cur === 1 && i.runs >= m.target); };
+// ---------- powers: one use each, a few dealt out per match ----------
+const POWERS = {
+  heli: { n: 'Helicopter', team: 'CSK', who: 6, t: 'bat', d: 'Six, out of the stadium' },
+  stand: { n: 'Stand Breaker', team: 'CSK', who: 4, t: 'bat', d: 'Flat six that smashes an ad board' },
+  ghost: { n: 'Ghost Ball', team: 'CSK', who: 8, t: 'bowl', d: 'Splits in two, one is fake' },
+  toe: { n: 'Toe Crusher', team: 'CSK', who: 9, t: 'bowl', d: 'Yorker that trips the batter over' },
+  moon: { n: 'Moonshot', team: 'MI', who: 0, t: 'bat', d: 'Six, out of the stadium' },
+  s360: { n: '360', team: 'MI', who: 2, t: 'bat', d: 'Finds a gap in any direction' },
+  leg: { n: 'Leg Breaker', team: 'MI', who: 10, t: 'bowl', d: 'Yorker that takes the legs out' },
+  face: { n: 'Face Bouncer', team: 'MI', who: 4, t: 'bowl', d: 'Into the grille, batter sees stars' },
+};
+function dealPowers(overs) {
+  const out = []; for (const team of ['CSK', 'MI']) { const ids = Object.keys(POWERS).filter(k => POWERS[k].team === team), bat = ids.filter(k => POWERS[k].t === 'bat'), bowl = ids.filter(k => POWERS[k].t === 'bowl'); const a = pick(bat), b = pick(bowl), rest = ids.filter(k => k !== a && k !== b); out.push(a, b); if (overs >= 20) out.push(...rest); else if (overs >= 10) out.push(pick(rest)); }
+  return out.map(id => ({ id, used: false }));
+}
+function nextBat(m, i) { const left = i.b.map((b, k) => b.in ? -1 : k).filter(k => k >= 0); if (!left.length) return -1; const star = m.overs <= 5 && (m.pw || []).find(p => !p.used && POWERS[p.id].team === i.bat && POWERS[p.id].t === 'bat' && left.includes(POWERS[p.id].who)); return star ? POWERS[star.id].who : left[0]; }
+// ---------- one simulated ball, both sides played by the computer ----------
+function simBall(m, set) {
+  const i = inn(m); if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) setBowler(m, pick(bowlerOptions(m)));
+  if (i.ovEnd) { i.over = []; i.ovEnd = false; }
+  const bt = TEAMS[i.bat].players[i.st], Q = TEAMS[i.bowl].players, bo = Q[i.bowler].bowl, side = bt.hand === 'R' ? 1 : -1, spin = isSpin(bo), mine = i.bat === m.you, lw = levelBowl(set.bowl), ballsLeft = m.overs * 6 - i.balls, need = m.target != null && m.cur === 1 ? m.target - i.runs : null, wk = TEAMS[i.bowl].wk;
+  const a = aiDelivery(bo, side, { ballsLeft, acc: mine ? lw.acc : 1 }), ball = makeBall(relOf(bo), a.target, a.kmh, a.del, spin), names = Q.map((_, k) => k).filter(k => k !== i.bowler && k !== wk);
+  const fl = fieldSetup(i.runs > 11 * (i.balls / 6 + .5) ? 'defend' : 'normal', side, spin).map((p, k) => ({ ...p, react: .33, sp: 6.6, idx: names[k] })); fl.push({ x: .6, z: -6.6, react: .5, sp: 5.4, idx: i.bowler }, { x: .35 * side, z: spin ? 11.5 : 19.5, react: .28, sp: 5.6, idx: wk });
+  const act = aiBat(ball, { batter: bt, side, ballsLeft, wktsLeft: 10 - i.wk, need, hist: i.hist, skill: mine ? clamp(1.08 / lw.win, .7, 1.5) : levelBat(set.bat).skill, fielders: fl, par: par(m), care: care(m) });
+  i.hist.push({ id: ball.del.id, z: ball.target.z, x: ball.target.x }); if (i.hist.length > 8) i.hist.shift();
+  const st = i.st, bn = nick(Q[i.bowler]), O = (how, text) => ({ how, text, idx: st }); let res = { runs: 0, bat: false };
+  const missed = () => ball.hitsStumps ? (rnd() < .28 ? O('lbw', `lbw b ${bn}`) : O('bowled', `b ${bn}`)) : null;
+  if (act.leave) res.wide = isWide(ball, side); else {
+    const h = resolveHit({ theta: act.theta, mode: act.mode, err: act.err, win: windows(bt, act.mode, 1), batter: bt, c: ball.c, side });
+    if (h.kind === 'miss') res.out = missed(); else if (h.kind === 'chop') res.out = O('bowled', `b ${bn}`); else {
+      const s = simulate({ x: ball.c.x, y: Math.max(.1, ball.c.y), z: CZ }, h.v), pl = planFielding(s, fl), ok = pl && rnd() < pl.p;
+      if (pl && pl.catch && ok) res.out = O('caught', fl[pl.idx].idx === i.bowler ? `c & b ${bn}` : `c ${nick(Q[fl[pl.idx].idx])} b ${bn}`);
+      else if (!pl && s.out) res = { runs: s.out.six ? 6 : 4, bat: true, four: !s.out.six, six: s.out.six };
+      else if (!pl) res = { runs: 2, bat: true };
+      else { const q = s.s[pl.k], r = act.mode === 'defend' && rnd() < .82 ? { n: 0 } : pl.catch ? { n: 1 } : runsFor(pl.t + (ok ? 0 : 1.2), Math.min(Math.hypot(q.x, q.z - 10), Math.hypot(q.x, q.z + 10)), .28); res = { runs: r.n, bat: true }; if (r.risk) { if (rnd() < r.risk.p) res.out = { how: 'run out', text: `run out (${nick(Q[fl[pl.idx].idx])})`, idx: rnd() < .5 ? st : i.ns }; else res.runs++; } }
+    }
+  }
+  if (i.freehit && res.out && res.out.how !== 'run out') res.out = null; if (!res.out) delete res.out;
+  const ev = applyBall(m, res); if (ev.over) i.ovEnd = true; return ev;
+}
 // res: {runs, bat, wide, noball, four, six, out:{how, who:'st'|'ns', by}}
 function applyBall(m, res) {
   const i = inn(m), bw = i.bw[i.bowler], st = i.b[i.st]; const ev = {};
@@ -267,7 +311,7 @@ function applyBall(m, res) {
   if (res.out) {
     // who is gone: named by player index at the moment of the ball
     const who = res.out.idx; i.b[who].out = res.out.text; i.wk++; if (!runOut) bw.w++; tag = 'W'; i.fow.push({ r: i.runs, b: i.balls, who });
-    if (i.next < 11) { i.b[i.next].in = true; if (i.st === who) i.st = i.next; else i.ns = i.next; i.next++; ev.newBat = true; }
+    const nx = nextBat(m, i); if (nx >= 0) { i.b[nx].in = true; if (i.st === who) i.st = nx; else i.ns = nx; ev.newBat = true; }
   }
   i.over.push(tag);
   i.freehit = res.noball ? true : res.wide ? i.freehit : false;
@@ -288,6 +332,6 @@ const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) });
 const levelBowl = n => ({ time: lv(n, .36, .5, .7), win: lv(n, 1.5, 1.06, .78), acc: lv(n, .6, 1, 1.3), auto: lv(n, .035, .055, .08) });
-return { G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, applyBall, overs };
+return { G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;

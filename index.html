@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Five Overs</title>
-<meta name="claude:search" content="Five Overs is a private low-poly 3D cricket game: a five-over night match between CSK and MI. Swipe to bat with timing and direction, pick and place deliveries to bowl, fielding is automatic. Includes a nets practice mode, optional auto bat timing, scorecards and separate AI batting and bowling difficulty sliders.">
+<meta name="claude:search" content="Five Overs is a private low-poly 3D cricket game: a 5, 10 or 20-over night match between CSK and MI. Swipe to bat with timing and direction, pick and place deliveries to bowl, fielding is automatic. Includes a nets practice mode, optional auto bat timing, one-use player powers, over simulation, invented sponsor boards, scorecards and separate AI batting and bowling difficulty sliders.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Five Overs"><meta name="theme-color" content="#0c1330">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
@@ -33,7 +33,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 #ban{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0}#ban .in{display:inline-block;padding:4px 34px 8px;background:var(--bg,var(--n));color:var(--fg,#fff);transform:skewX(-9deg);box-shadow:0 10px 30px #0007}#ban .in>*{transform:skewX(9deg)}
 #ban b{display:block;font-weight:800;font-size:clamp(50px,15vw,92px);line-height:1}#ban span{display:block;font-size:20px;font-weight:700}#ban span:empty{display:none}#ban.sm b{font-size:34px;line-height:1.15}
 #ban.go{opacity:1;animation:bn .35s cubic-bezier(.2,1.5,.4,1)}@keyframes bn{0%{transform:translateX(-60%);opacity:0}100%{transform:none;opacity:1}}
-#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(112px + var(--sb));width:max-content;max-width:88%;background:#0c1330ea;border-radius:10px;padding:9px 16px;text-align:center;font-size:17px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(160px + var(--sb));width:max-content;max-width:88%;background:#0c1330ea;border-radius:10px;padding:9px 16px;text-align:center;font-size:17px}
 .dock{position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));bottom:calc(12px + var(--sb));max-width:520px;margin:auto;pointer-events:auto}
 .seg{display:flex;background:var(--n);border-radius:12px;padding:4px;gap:4px;box-shadow:0 6px 18px #0006}.seg button{flex:1;min-height:48px;border-radius:9px;background:none;font-weight:700;font-size:19px;color:var(--mut);padding:0 4px}.seg button.on{background:var(--y);color:#1a1500}
 #bat .seg button{min-height:60px;font-size:22px}
@@ -53,7 +53,11 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px
 table{width:100%;border-collapse:collapse;font-size:17px;margin:0 0 18px}td,th{padding:5px 0;border-bottom:1px solid #ffffff24;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th{font-size:15px;font-weight:500;color:var(--mut)}td:first-child,th:first-child{text-align:left;white-space:normal}td+td,th+th{padding-left:10px}td small{display:block;font-size:14.5px;font-weight:500;color:var(--mut)}h3{display:flex;justify-content:space-between;font-size:24px;font-weight:800;margin:0 0 4px;padding:6px 12px;border-radius:8px}h3.CSK{background:var(--y);color:#1a1500}h3.MI{background:var(--b)}
 .coin{width:130px;height:130px;margin:10px auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b8,#e8b92c 55%,#a97b10);border:6px solid #f6d766;display:grid;place-items:center;font-weight:800;font-size:40px;color:#6a4a00}.coin.sp{animation:co 1s linear}@keyframes co{0%{transform:none}50%{transform:translateY(-120px) rotateX(900deg)}100%{transform:rotateX(1800deg)}}
 #ld{position:fixed;inset:0;background:var(--n);display:grid;place-items:center;font-size:26px;font-weight:800;text-align:center;padding:24px}
-@media(min-aspect-ratio:1/1){#radar{top:calc(10px + var(--st));width:100px;height:100px}#spd{top:calc(112px + var(--st));width:100px}#hint{bottom:calc(86px + var(--sb))}#ban{top:20%}#sub{font-size:15px}h1{font-size:54px}#sh.menu{background:linear-gradient(90deg,#080d24ee 30%,#080d2400 80%)}#sh.menu .box{margin:0}.teams{margin-top:14px}.dock{max-width:460px;margin:0 0 0 auto}#bat.dock{max-width:380px}#hud #sb{max-width:calc(100% - 120px);width:560px}#dels button{min-height:42px}#bowl .seg button,#go{min-height:46px}}
+#pw{position:absolute;left:calc(10px + var(--sl));bottom:calc(90px + var(--sb));display:flex;align-items:center;gap:9px;min-height:54px;padding:5px 16px 5px 12px;border-radius:13px;background:var(--n);border:3px solid var(--y);color:var(--y);font-size:19px;font-weight:800;line-height:1.05;text-align:left;box-shadow:0 6px 18px #0006}#pw.up{bottom:calc(144px + var(--sb))}#pw svg,#warn svg{width:26px;height:26px;flex:none}#pw small,#warn small{display:block;font-size:14.5px;font-weight:600;color:#fff;margin-top:2px}#pw.on{background:var(--y);color:#1a1500;animation:pl .8s ease-in-out infinite alternate}#pw.on small{color:#1a1500}@keyframes pl{to{box-shadow:0 0 26px 4px #ffb01f}}
+#warn{position:absolute;left:calc(10px + var(--sl));top:calc(150px + var(--st));max-width:calc(100% - 130px);display:flex;align-items:center;gap:9px;background:var(--c);border-radius:11px;padding:7px 14px 7px 10px;line-height:1.1;font-size:19px;box-shadow:0 6px 18px #0006}#warn b{font-weight:800}
+.ovsel{margin-top:10px}.ovsel button{min-height:46px}.pwr{display:flex;gap:11px;align-items:center;padding:8px 4px;font-size:20px;font-weight:700}.pwr svg{width:26px;height:26px;flex:none;color:var(--y)}.pwr span{display:block;font-size:16px;font-weight:500;color:var(--mut)}.bwl u{text-decoration:none;display:inline-flex;align-items:center;gap:3px;margin-left:8px;color:var(--y);font-size:16px}.bwl u svg{width:15px;height:15px}
+.simr{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff24}.simr>b{flex:0 0 62px;font-weight:700}.simr em{margin-left:auto;font-style:normal;font-weight:800;font-size:20px}.ovs{display:flex;flex-wrap:wrap;gap:4px}.ovs i{font-style:normal;min-width:26px;height:26px;border-radius:13px;background:#26315f;display:grid;place-items:center;font-size:15px;font-weight:700;padding:0 5px}.ovs .f{background:#1463cf}.ovs .s{background:var(--y);color:#1a1500}.ovs .w{background:var(--c)}
+@media(min-aspect-ratio:1/1){#pw,#pw.up{bottom:calc(12px + var(--sb))}#warn{top:calc(112px + var(--st))}#radar{top:calc(10px + var(--st));width:100px;height:100px}#spd{top:calc(112px + var(--st));width:100px}#hint{bottom:calc(86px + var(--sb))}#ban{top:20%}#sub{font-size:15px}h1{font-size:54px}#sh.menu{background:linear-gradient(90deg,#080d24ee 30%,#080d2400 80%)}#sh.menu .box{margin:0}.teams{margin-top:14px}.dock{max-width:460px;margin:0 0 0 auto}#bat.dock{max-width:380px}#hud #sb{max-width:calc(100% - 120px);width:560px}#dels button{min-height:42px}#bowl .seg button,#go{min-height:46px}}
 @media(prefers-reduced-motion:reduce){#ban.go,.coin.sp{animation:none}}
 </style></head><body>
 <div id="ld">Walking out to the middle…</div>
@@ -62,12 +66,12 @@ table{width:100%;border-collapse:collapse;font-size:17px;margin:0 0 18px}td,th{p
   <div id="sb"></div><div id="sub"></div><div id="ov"></div>
   <canvas id="radar" width="200" height="200"></canvas><div id="spd"></div>
   <div id="tim"></div><div id="ban"><div class="in"><b></b><span></span></div></div>
-  <div id="hint" class="hid"></div>
+  <div id="hint" class="hid"></div><div id="warn" class="hid"></div><button id="pw" class="hid"></button>
   <div id="bat" class="dock hid"><div class="seg" id="modes"><button data-m="defend">Defend</button><button data-m="drive">Drive</button><button data-m="shot">Shot</button></div></div>
   <div id="bowl" class="dock hid"><div id="dels"></div><div class="row"><div class="seg" id="flds"><button data-f="attack">Attack</button><button data-f="normal">Balanced</button><button data-f="defend">Defensive</button></div><button id="go">Bowl</button></div></div>
   <div id="mt" class="hid"><div class="bar"><div class="z"></div><div class="p"></div><div class="nb"></div><div class="nd"></div></div><p>Tap in the green</p></div>
 </div>
 <div id="sh" class="hid"></div>
 <script src="three.min.js"></script>
-<script src="rules.js?v=2"></script><script src="world.js?v=2"></script><script src="actors.js?v=2"></script><script src="game.js?v=2"></script>
+<script src="rules.js?v=3"></script><script src="world.js?v=3"></script><script src="actors.js?v=3"></script><script src="game.js?v=3"></script>
 </body></html>
