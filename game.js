@@ -1,4 +1,4 @@
-const BUILD = { v: 13, name: 'Grace', date: '11 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 14, name: 'Trumper', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -376,7 +376,7 @@ function tick(dt) {
   if (ph === 'remote') return pvPlay(dt);
   if (ph === 'review' && G.rvNet) { G.rvT += dt; if (pvGot('rva')) { const y = PV.inbox.rva.yes; PV.inbox.rva = null; G.rvNet = false; if (y) startDRS(); else G.phase = 'after'; } else if (G.rvT > 11) { G.rvNet = false; G.phase = 'after'; } return; }
   if (ph === 'review') { G.rvT += dt; if (G.rvAI) { if (G.rvT > 1.3) startDRS(); } else { $('rev').querySelector('u').style.width = Math.max(0, 100 - G.rvT / 8 * 100) + '%'; if (G.rvT > 8) review(false); } return; }
-  if (ph === 'wait') { if (G.ub) { const k = sm(clamp(G.t / 3, 0, 1)); setCam([.12 * G.side, F(2.85, 2.6) - k * .1, F(18.2, 17.4) - k * 1.3], [.06 * G.side, F(.5, .9), -2], F(41, 29), false, 2, 3); } W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.05 && G.t - G.rt > .7 && (!PV.on || pvGot('run'))) { if (PV.on) { const m = PV.inbox.run, d = CK.deliveries(G.bo, G.side)[m.del] || CK.deliveries(G.bo, G.side)[0]; G.next = { del: d, target: m.tgt, kmh: G.bo.kmh * d.sp }; } startRun(); } }
+  if (ph === 'wait') { if (G.ub) { const k = sm(clamp(G.t / 3, 0, 1)); setCam([.12 * G.side, F(2.85, 2.6) - k * .1, F(18.2, 17.4) - k * 1.3], [.06 * G.side, F(.5, .9), -2], F(41, 29), false, 2, 3); } W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.6 && G.t - G.rt > 1.1 && (!PV.on || pvGot('run'))) { if (PV.on) { const m = PV.inbox.run, d = CK.deliveries(G.bo, G.side)[m.del] || CK.deliveries(G.bo, G.side)[0]; G.next = { del: d, target: m.tgt, kmh: G.bo.kmh * d.sp }; } startRun(); } }
   else if (ph === 'aim') { W.ball.position.copy(G.bwl.handPos(tmp)); }
   else if (ph === 'runup') {
     const u = G.t - G.run; G.bwl.u = u; G.bwl.at(G.bx, G.z0 + (-9.0 - G.z0) * clamp(G.t / G.run, 0, 1)); W.ball.position.copy(G.bwl.handPos(tmp));
@@ -424,7 +424,7 @@ function after(dt) {
     if (G.smash && t >= G.smash.t && !G.smash.done) { G.smash.done = true; W.smash(G.smash.x, G.smash.y, G.smash.z); snd.smash(); W.ball.visible = false; W.trailOn = false; }
     moveFielders(dt, t); moveRunners(dt, t); followCam(dt, t);
   }
-  if (t >= o.end || (G.skip && o.done && t > o.at + .35)) { G.skip = false; nextBall(); }
+  if (t >= o.end + 1.1 || (G.skip && o.done && t > o.at + .35)) { G.skip = false; nextBall(); }
 }
 function localTo(a, x, y, z) { a.root.updateMatrixWorld(true); return a.root.worldToLocal(new V3(x, y, z)); }
 function moveFielders(dt, t) {
