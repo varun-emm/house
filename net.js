@@ -5,7 +5,8 @@ const Net = (() => {
   let peer = null, conn = null, bc = null, me = '', to = '', closed = false;
   const code = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('');
   const id = c => 'fiveovers-g1-' + c;
-  const lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'peerjs.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  const lib = () => window.Peer ? Promise.resolve() : load('peerjs.min.js').catch(() => load('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'));
   const gone = () => { if (closed) return; closed = true; h.close(); };
   const wire = c => { conn = c; c.on('data', d => h.msg(d)); c.on('close', gone); c.on('error', gone); };
   const fake = (c, who) => { me = who; to = who === 'host' ? 'guest' : 'host'; bc = new BroadcastChannel('fiveovers-' + c); bc.onmessage = e => { const d = e.data; if (!d || d.to !== me) return; if (d.open) { if (me === 'host') bc.postMessage({ to, open: 1 }); h.open(); return; } if (d.bye) return gone(); h.msg(d.m); }; };
