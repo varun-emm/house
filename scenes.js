@@ -8,7 +8,7 @@ function makeScenes(A) {
   rec.clear = () => { rec.n = 0; rec.T = 0; rec.list = []; rec.m = {}; };
   rec.mark = k => { if (rec.m[k] === undefined) rec.m[k] = rec.T; };
   rec.grab = dt => {
-    if (rec.n >= MAXF) return; rec.ac = (rec.ac || 0) + dt; if (rec.ac < .0125) return; rec.T += rec.ac; rec.ac = 0; if (!rec.list.length) rec.list = Object.keys(pool).filter(k => pool[k].live).slice(0, MAXA).map(k => pool[k]);
+    if (rec.n >= MAXF) return; rec.ac = (rec.ac || 0) + dt; if (rec.ac < .0125) return; rec.T += rec.ac; rec.ac = 0; if (!rec.list.length) rec.list = Object.keys(pool).filter(k => pool[k].live || (G.phase === 'remote' && pool[k].root.visible)).slice(0, MAXA).map(k => pool[k]);
     const f = rec.n++; rec.time[f] = rec.T; const b = W.ball; rec.ball.set([b.position.x, b.position.y, b.position.z, b.visible ? 1 : 0], f * 4);
     rec.list.forEach((a, i) => { let o = (f * MAXA + i) * SZ; const B = rec.buf, r = a.root; B[o++] = r.position.x; B[o++] = r.position.y; B[o++] = r.position.z; B[o++] = r.rotation.y; B[o++] = r.scale.x; B[o++] = a.b[0].position.x; B[o++] = a.b[0].position.y; B[o++] = a.b[0].position.z; for (const q of a.b) { q.quaternion.toArray(B, o); o += 4; } if (a.bat) { a.bat.position.toArray(B, o); a.bat.quaternion.toArray(B, o + 3); } });
     if (W.stumps[1].v) rec.mark('st1'); if (W.stumps[0].v) rec.mark('st0');
@@ -26,7 +26,7 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=12').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=13').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
