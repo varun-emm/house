@@ -1,4 +1,4 @@
-const BUILD = { v: 16, name: 'Compton', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 17, name: 'Benaud', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -22,23 +22,30 @@ const BADGE = {
 };
 // ---------- sound ----------
 const snd = (() => {
-  let ac, master, crowd, hushT = 0, duckT = 0; const noise = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }; let nb;
+  let ac, master, crowd, hushT = 0, duckT = 0, CB = null; const beds = {}; const noise = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }; let nb;
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
+  // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=17').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+      for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
+  const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
-    init() { if (ac) { ac.state === 'suspended' && ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); nb = noise(); const s = ac.createBufferSource(), f = ac.createBiquadFilter(); crowd = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5; crowd.gain.value = 0; s.connect(f).connect(crowd).connect(master); s.start(); } catch (e) { } },
+    init() { if (ac) { ac.state === 'suspended' && ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); nb = noise(); const s = ac.createBufferSource(), f = ac.createBiquadFilter(); crowd = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5; crowd.gain.value = 0; s.connect(f).connect(crowd).connect(master); s.start(); loadCrowd(); } catch (e) { } },
     ac: () => ac,
-    crowd(v) { if (!crowd) return; const n = performance.now(); crowd.gain.setTargetAtTime(set.sound ? (.028 + Math.min(1.5, v) * .16) * (n < hushT ? .12 : 1) * (n < duckT ? .55 : 1) : 0, ac.currentTime, n < hushT ? .05 : .18); },
+    crowd(v) { if (!crowd) return; const n = performance.now(), k = (n < hushT ? .12 : 1) * (n < duckT ? .55 : 1), on = set.sound ? 1 : 0, t = ac.currentTime, tc = n < hushT ? .05 : .25;
+      if (CB) { crowd.gain.setTargetAtTime(0, t, .3); const x = Math.min(1.4, v); beds.bed.gain.setTargetAtTime(on * k * (.5 + .25 * Math.min(1, x)), t, tc); beds.hype.gain.setTargetAtTime(on * k * Math.max(0, x - .25) * .55, t, tc); beds.rain.gain.setTargetAtTime(on * (W.L && W.L.rain ? .55 : 0), t, .6); return; }
+      crowd.gain.setTargetAtTime(on * (.028 + Math.min(1.5, v) * .16) * k, t, tc); },
+    ooh() { shot('ooh', .8); }, ready: () => !!CB, wkt() { if (!shot('wkt', .9)) this.roar(true); },
     hush(s) { hushT = performance.now() + s * 1000; },
     voice(buf) { if (!ac || !set.sound) return null; const s = ac.createBufferSource(), v = ac.createGain(); v.gain.value = 1.5; s.buffer = buf; s.connect(v).connect(master); s.start(); duckT = performance.now() + buf.duration * 1000; return s; },
     horn() { for (const f of [392, 494]) tone(f, f * .995, .24, .09, 'square'); },
     jingle() { [523, 659, 784, 659, 1047].forEach((f, i) => setTimeout(() => tone(f, f, .16, .12, 'triangle'), i * 120)); },
     heart() { tone(62, 40, .16, .9); setTimeout(() => tone(54, 36, .2, .7), 190); },
-    claps(n = 5) { const bt = [0, .5, 1, 1.25, 1.5]; for (let i = 0; i < n; i++) setTimeout(() => burst(1500, .7, .07, .3), (Math.floor(i / 5) * 2 + bt[i % 5]) * 420); },
+    claps(n = 5) { if (shot('clap', .8)) return; const bt = [0, .5, 1, 1.25, 1.5]; for (let i = 0; i < n; i++) setTimeout(() => burst(1500, .7, .07, .3), (Math.floor(i / 5) * 2 + bt[i % 5]) * 420); },
     dhol(bars = 2) { const pt = [[0, 1], [.75, 0], [1, 0], [1.5, 1], [2, 1], [2.5, 0], [2.75, 0], [3, 1], [3.5, 0]]; for (let b = 0; b < bars; b++) for (const [k, lo] of pt) setTimeout(() => lo ? (tone(120, 58, .2, .5), burst(180, 1, .1, .25)) : (tone(310, 220, .07, .2, 'triangle'), burst(2400, 2, .045, .2)), (b * 4 + k) * 190); },
     bat(q) { burst(1500 + q * 900, 1.2, .07 + .05 * q, .9); tone(420 + 260 * q, 120, .08, .5, 'triangle'); }, edge() { burst(3200, 4, .05, .7); }, bounce() { burst(260, 1, .06, .3); },
     stumps() { for (let i = 0; i < 3; i++) setTimeout(() => { burst(2200 + i * 500, 3, .1, .7); tone(900 - i * 120, 300, .07, .25, 'square'); }, i * 45); }, pad() { burst(300, .8, .09, .8); }, smash() { for (let i = 0; i < 6; i++) setTimeout(() => { burst(2600 + Math.random() * 3500, 5, .16, .5); }, i * 50); burst(180, .8, .5, .9); tone(120, 40, .5, .4, 'sawtooth'); }, zap() { tone(280, 1400, .25, .18, 'sawtooth'); }, glove() { burst(700, 1, .06, .4); }, tick() { tone(900, 700, .05, .12); },
-    roar(big) { burst(big ? 900 : 700, .5, big ? 2.6 : 1.3, big ? .5 : .28); if (big) { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, .22, .1, 'square'), i * 110)); } }, groan() { burst(330, .7, 1.2, .3); }
+    roar(big) { if (shot(big ? 'six' : 'four', big ? .95 : .85)) return; burst(big ? 900 : 700, .5, big ? 2.6 : 1.3, big ? .5 : .28); if (big) { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, f, .22, .1, 'square'), i * 110)); } }, groan() { if (!shot('groan', .85)) burst(330, .7, 1.2, .3); }
   };
 })();
 
@@ -314,7 +321,7 @@ function announce() {
       o.fifty = r0 < 50 && bb.r >= 50; o.hot = bb.hot === 2 && f0 < 1 && !bb.out; o.press = bb.dot === 2 && !bb.out; if (o.ev.over) inn.ovEnd = true; hud(); } }
   const el = $('ban'); el.className = big ? '' : 'sm'; const tm = CK.TEAMS[i.bat]; el.style.setProperty('--bg', o.cls === 'out' ? '#ff5a3c' : big ? tm.main : '#0c1330e8'); el.style.setProperty('--fg', big && o.cls !== 'out' ? tm.ink : '#fff'); el.querySelector('b').textContent = o.text; el.querySelector('span').textContent = o.sub || ''; void el.offsetWidth; el.classList.add('go');
   if (o.cls === 'six' || o.cls === 'four') { W.cheer = o.cls === 'six' ? 1.15 : .9; snd.roar(o.cls === 'six'); W.board(o.cls === 'six' ? 'SIX   SIX   SIX' : 'FOUR   FOUR', tm.main, tm.ink); ump.play(o.cls === 'six' ? 'sigSix' : 'sigFour', {}); if (o.cls === 'six') { const b = W.ball.position; W.burst(b.x * .9, b.y + 2, b.z * .9, 1); } G.st.play('batCheer', {}); }
-  else if (o.cls === 'out') { W.cheer = yours ? .35 : 1; yours && !G.nets ? snd.groan() : snd.roar(true); W.board('OUT!   OUT!', '#ff5a3c', '#fff'); ump.play('sigOut', {}); for (const f of G.F) if (!f.keeper || G.kind !== 'lbw') f.a.reach = null, f.a.play('celebrate', {}); if (G.kind !== 'power') G.st.play('batIdle', {}); if (o.res && o.res.out && o.res.out.how === 'run out') { W.breakStumps(G.throw.end > 0 ? 1 : 0, 0, 1); snd.stumps(); } }
+  else if (o.cls === 'out') { W.cheer = yours ? .35 : 1; yours && !G.nets ? snd.groan() : snd.wkt(); W.board('OUT!   OUT!', '#ff5a3c', '#fff'); ump.play('sigOut', {}); for (const f of G.F) if (!f.keeper || G.kind !== 'lbw') f.a.reach = null, f.a.play('celebrate', {}); if (G.kind !== 'power') G.st.play('batIdle', {}); if (o.res && o.res.out && o.res.out.how === 'run out') { W.breakStumps(G.throw.end > 0 ? 1 : 0, 0, 1); snd.stumps(); } }
   else if (o.res && o.res.wide) ump.play('sigWide', {});
   if (big) W.screen({ big: o.text, sub: o.sub, bg: o.cls === 'out' ? '#d7361a' : tm.main, fg: o.cls === 'out' ? '#fff' : tm.ink });
   if (o.res) { talk(o); const home = (yours && (o.cls === 'six' || o.cls === 'four')) || (!yours && o.cls === 'out'); if (home && Math.random() < .7) setTimeout(() => snd.dhol(2), 500); if (yours && o.cls === 'out') snd.hush(2.4); }
@@ -331,6 +338,7 @@ function talk(o) {
   if (r.six) return say(twice ? 'six2' : 'six', { pri: 2 }); if (r.four) return say(G.act && G.act.res && G.act.res.kind === 'edge' ? 'edge4' : twice ? 'four2' : 'four', { pri: 2 });
   if (o.sub && o.sub.startsWith('Dropped')) return say('dropped', { pri: 2 }); // everything else is an ordinary ball: a call one time in five, and never over the top of a chat
   if (Math.random() > .2 || Dir.voice.cat() === 'chat') return; if (r.noball) return say('noball'); if (r.wide) return say('wide');
+  if (!G.segs && G.kind === 'keeper' && G.act && Math.random() < .7) snd.ooh();
   const kind = !G.segs && G.kind === 'keeper' && G.act ? 'beat' : ['dot', 'one', 'two', 'three'][Math.min(3, r.runs || 0)] || 'dot';
   if (o.press && Math.random() < .25 && say('press', { pri: 1 })) return; if (kind === 'beat' && Math.random() < .25 && say('beaten', { pri: 1 })) return; if (kind === 'one' && Math.random() < .08 && say('single', { pri: 1 })) return;
   Dir.voice.ball(kind, { press: !!o.press });
@@ -543,6 +551,7 @@ function toss() {
   sheet(`<h2>Call the toss</h2><div class="coin" id="coin">₹</div><div class="two"><button class="btn pri" data-go="call">Heads</button><button class="btn pri" data-go="call">Tails</button></div>`);
 }
 function afterToss(won) {
+  G.tossW = won ? G.m.you : G.m.ai;
   if (won) sheet(`<div class="coin">₹</div><h2>You won the toss</h2><p>Bat first and set a total, or bowl first and chase.</p><div class="two"><button class="btn pri" data-go="first" data-b="1">Bat</button><button class="btn pri" data-go="first" data-b="0">Bowl</button></div>`);
   else { const bat = Math.random() < .4; sheet(`<div class="coin">₹</div><h2>${G.m.ai} won the toss and will ${bat ? 'bat' : 'bowl'}</h2><button class="btn pri" data-go="first" data-b="${bat ? 0 : 1}">${bat ? 'Take the field' : 'Pad up'}</button>`); }
 }
@@ -569,7 +578,7 @@ function runSim(kind) {
   store.set('save', m); if (m.done) return showResult(); clearField();
   sheet(`<h2>Simulated</h2>${lines.map(l => `<div class="simr"><b>${l.t} ${l.o}</b><span class="ovs">${l.b.map(x => `<i class="${x === '4' ? 'f' : x === '6' ? 's' : x === 'W' ? 'w' : ''}">${x}</i>`).join('')}</span><em>${l.s}</em></div>`).join('') || '<p>Nothing left to simulate.</p>'}<button class="btn pri" data-go="simcont">Carry on</button>`);
 }
-function beginInnings(bat) { W.setCrowd(G.m.you, G.m.ai); CK.startInnings(G.m, bat); closeSheet(); clearField(); menuA = []; G.del = 0; G.tgt = { x: .1, z: 4.2 }; W.idle = .1; if (G.m.cur === 0) Dir.voice.say('start', { pri: 2 }); else { Dir.voice.say('dew', { pri: 2 }); } newOver(); if (G.m.cur === 1) toast('Dew is in. Spinners get less turn'); }
+function beginInnings(bat) { W.setCrowd(G.m.you, G.m.ai); CK.startInnings(G.m, bat); closeSheet(); clearField(); menuA = []; G.del = 0; G.tgt = { x: .1, z: 4.2 }; W.idle = .1; if (G.m.cur === 0) Dir.voice.say('start', { pri: 2, ts: G.tossW ? (bat === G.tossW ? 'tsb' : 'tsw') : null }); else { Dir.voice.say('dew', { pri: 2 }); } newOver(); if (G.m.cur === 1) toast('Dew is in. Spinners get less turn'); }
 function pickBowler(op) {
   const i = I(), P = CK.TEAMS[i.bowl].players, kn = { fast: 'Pace', off: 'Off spin', sla: 'Left-arm spin', leg: 'Leg spin', lws: 'Left-arm wrist spin' };
   sheet(`<h2>Over ${Math.floor(i.balls / 6) + 1}: who bowls?</h2><p>${CK.TEAMS[i.bat].name} ${i.runs}/${i.wk}${need() != null ? `, need ${need()} off ${ballsLeft()}` : ''}</p>${op.map(k => { const b = P[k].bowl, f = i.bw[k], pw = powerOf(i.bowl, k, 'bowl'); return `<button class="bwl" data-go="bowler" data-k="${k}"><div>${P[k].n}${pw ? `<u>${BOLT}${PW[pw.id].n}</u>` : ''}<span>${b.k === 'fast' && b.hand === 'L' ? 'Left-arm pace' : kn[b.k]}, control ${Math.round(b.acc * 100)}</span></div><em>${f ? `${f.w}/${f.r}` : b.kmh + ' km/h'}</em></button>`; }).join('')}<button class="btn" data-go="simb">Simulate overs</button>`);
@@ -699,7 +708,7 @@ function pvLeave(quiet) { if (!quiet) Net.send({ t: 'bye' }); Net.close(); PV.on
 function pvBegin(c) {
   PV.on = true; PV.seq = 0; PV.inbox = {}; PV.str = null; PV.cfg = c; closeSheet(); const you = PV.host ? c.a : c.b, opp = you === c.a ? c.b : c.a;
   for (const t of [c.a, c.b]) CK.setXI(t, CK.TEAMS[t].first); Dir.abort(); clearField(); purge(); G.st = null; G.F = []; Dir.newTeams(); menuA = []; G.nets = null; G.aiFld = 'normal';
-  applyLight(); G.m = CK.newMatch({ you, a: c.a, b: c.b, overs: c.overs }); G.m.pw = []; G.m.pvp = 1; W.setCrowd(you, opp); W.screen({ big: `${c.a} v ${c.b}` }); Dir.voice.say('start', { pri: 2 });
+  applyLight(); G.m = CK.newMatch({ you, a: c.a, b: c.b, overs: c.overs }); G.m.pw = []; G.m.pvp = 1; W.setCrowd(you, opp); W.screen({ big: `${c.a} v ${c.b}` }); G.tossW = c.toss;
   if (c.toss === you) sheet(`<div class="coin">₹</div><h2>You won the toss</h2><p>${pvEsc(PV.opp)} (${opp}) is waiting for your call.</p><div class="two"><button class="btn pri" data-go="pvfirst" data-b="1">Bat</button><button class="btn pri" data-go="pvfirst" data-b="0">Bowl</button></div>`);
   else sheet(`<div class="coin">₹</div><h2>${pvEsc(PV.opp)} won the toss</h2><p>Waiting for them to choose to bat or bowl…</p>`);
 }
@@ -782,6 +791,6 @@ function pvResult() {
 Net.on('msg', pvMsg); Net.on('close', pvGone);
 { const jq = new URLSearchParams(location.search).get('join'); if (jq) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]join=[^&]*/, '').replace(/^&/, '?')); setTimeout(() => pvJoin(jq), 400); } }
 Dir.tags = () => G.m ? chatTags() : [];
-window.__g = { W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
+window.__g = { snd, W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();

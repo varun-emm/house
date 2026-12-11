@@ -26,7 +26,7 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=16').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=17').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
@@ -86,7 +86,12 @@ function makeScenes(A) {
         const turns = q.map(turn).filter(Boolean); if (!turns.length) return false; start(turns, 1, 'ball'); play(turns); keep(); return true; },
       warm: cs => cs.forEach(c => { const l = deal(c); if (l && set.voice) l.forEach(load); }),
       say(c, o = {}) {
-        if (!set.voice || (o.p !== undefined && Math.random() > o.p)) return false; const p = o.pri === undefined ? 1 : o.pri; if (on && p <= pri) return false; const l = deal(c); if (!l) return false; bags[c].pop(); bags[c + '#'] = l;
+        if (!set.voice || (o.p !== undefined && Math.random() > o.p)) return false; const p = o.pri === undefined ? 1 : o.pri; if (on && p <= pri) return false;
+        // openings and tosses are usually put together fresh: welcome, maybe a second welcome, the toss call, the sky
+        if ((c === 'start' || c === 'toss') && K['wel.m'] && (Math.random() < .8 || (W.lightName || 'night') !== 'night')) { const a = Math.random() < .55 ? 'm' : 'h', b = other(a), q = [];
+          if (c === 'toss') q.push(pick('tz.' + a)); else { const day = (W.lightName || 'night') !== 'night', wl = s => { let r = pick('wel.' + s); if (day && /tonight/.test(turn(r)[2])) r = pick('wel.' + s); return r; }; q.push(wl(a)); if (Math.random() < .55) q.push(wl(b)); if (o.ts) q.push(pick(o.ts + '.' + R([a, b]))); const sk = Object.keys(K).find(k => k.startsWith('sky.' + (W.lightName || 'night') + '.')); if (sk) q.push(pick(sk)); }
+          const turns = q.map(turn).filter(Boolean); if (turns.length) { start(turns, p, c); play(turns); return true; } }
+        const l = deal(c); if (!l) return false; bags[c].pop(); bags[c + '#'] = l;
         const cut = on && cat === 'chat' && p >= 2 && Math.random() < .3; let turns = l; if (cut) { const h = deal('hang'); if (h) { bags.hang.pop(); turns = [...h, ...l]; } }
         start(turns, p, c); play(turns); const n = deal(c); if (n) load(n[0]); return true;
       }
