@@ -30,14 +30,20 @@ function Builder() {
     // average normals across faces of the same tube, so curved parts shade smoothly
     smooth() { const map = new Map(), q = v => Math.round(v * 2000); for (let i = 0; i < pid.length; i++) { if (!pid[i]) continue; const k = pid[i] + ',' + q(pos[i * 3]) + ',' + q(pos[i * 3 + 1]) + ',' + q(pos[i * 3 + 2]); let e = map.get(k); if (!e) map.set(k, e = [0, 0, 0, []]); e[0] += nor[i * 3]; e[1] += nor[i * 3 + 1]; e[2] += nor[i * 3 + 2]; e[3].push(i); }
       for (const [x, y, z, l] of map.values()) { const n = Math.hypot(x, y, z) || 1; for (const i of l) { nor[i * 3] = x / n; nor[i * 3 + 1] = y / n; nor[i * 3 + 2] = z / n; } } return self; },
-    done() { self.smooth(); const mk = keep => { const idx = []; for (let t = 0; t < pid.length; t += 3) if (keep(pid[t])) idx.push(t, t + 1, t + 2); const P = (a, n) => idx.flatMap(i => a.slice(i * n, i * n + n)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P(pos, 3), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P(nor, 3), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P(col, 3), 3)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(P(si, 4), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(P(sw, 4), 4)); return g; };
+    done() { self.smooth(); if (self.ao) for (let i = 0; i < pos.length; i += 3) { const x = Math.abs(pos[i]), y = pos[i + 1], z = pos[i + 2]; let k = 1;
+        k *= .8 + .2 * Math.min(1, y / .5);                                             // legs darken toward the grass
+        if (x < .13 && y > .74 && y < 1.0) k *= .82 + .18 * Math.min(1, x / .13);         // between the legs
+        if (x > .15 && x < .26 && y > 1.18 && y < 1.42) k *= .84;                       // under the arms
+        if (y > 1.5 && y < 1.6 && z > -.02 && x < .09) k *= .8;                          // under the chin
+        col[i] *= k; col[i + 1] *= k; col[i + 2] *= k; }
+      const mk = keep => { const idx = []; for (let t = 0; t < pid.length; t += 3) if (keep(pid[t])) idx.push(t, t + 1, t + 2); const P = (a, n) => idx.flatMap(i => a.slice(i * n, i * n + n)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P(pos, 3), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P(nor, 3), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P(col, 3), 3)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(P(si, 4), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(P(sw, 4), 4)); return g; };
       const g = mk(() => true); g.userData.line = mk(p => p > 0); return g; }
   };
   return self;
 }
 // kind: field | bowl | keep | bat | ump
 function bodyGeometry(look, kit, kind) {
-  const B = Builder(), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, csk = kit.id === 'CSK';
+  const B = Object.assign(Builder(), { ao: true }), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, csk = kit.id === 'CSK';
   const shirt = (x, y, z) => {
     if (kind === 'ump' || kind === 'mick') return M;
     if (kind === 'harriet') return Math.abs(x) < .045 && z > 0 && y > 1.2 ? '#f4f1ea' : M;
@@ -101,10 +107,16 @@ const lamStatic = rim(new T.MeshLambertMaterial({ vertexColors: true, side: T.Do
 function shadowMat(dx, dz, ref, op) {
   const m = new T.MeshBasicMaterial({ color: 0x03140a, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, stencilWrite: true, stencilRef: ref, stencilFunc: T.NotEqualStencilFunc, stencilZPass: T.ReplaceStencilOp });
   m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 wp=modelMatrix*vec4(transformed,1.0);float hh=max(wp.y,0.0);wp.x+=${dx.toFixed(3)}*hh;wp.z+=${dz.toFixed(3)}*hh;wp.y=0.018;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`); };
-  m.customProgramCacheKey = () => 'sh' + dx + dz; return m;
+  m.userData.u = { value: new T.Vector2(dx, dz) };
+  m.onBeforeCompile = s => { s.uniforms.shd = m.userData.u; s.vertexShader = 'uniform vec2 shd;\n' + s.vertexShader.replace('#include <project_vertex>', `vec4 wp=modelMatrix*vec4(transformed,1.0);float hh=max(wp.y,0.0);wp.x+=shd.x*hh;wp.z+=shd.y*hh;wp.y=0.018;vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`); };
+  m.customProgramCacheKey = () => 'shu' + ref; return m;
 }
 const SH = [shadowMat(-.75, -.5, 1, .3), shadowMat(.6, .42, 2, .22)];
+// the light presets move these: [[dx, dz, opacity] or null, ...]
+const setShadows = l => SH.forEach((m, i) => { const v = l && l[i]; m.visible = !!v; if (v) { m.userData.u.value.set(v[0], v[1]); m.opacity = v[2]; } });
+// a soft dark spot under every player, so they sit on the grass
+const BLOB = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.55, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); })();
+const BLOBG = new T.PlaneGeometry(.95, .95);
 function nameTexture(p, kit) {
   return World.tex(256, 192, (x, W, H) => { x.clearRect(0, 0, W, H); x.fillStyle = kit.ink; x.textAlign = 'center'; let fs = 58; x.font = `800 ${fs}px "Saira Condensed",Arial Narrow,sans-serif`; while (x.measureText(p.s).width > 236) x.font = `800 ${--fs}px "Saira Condensed",Arial Narrow,sans-serif`; x.fillText(p.s, W / 2, p.num ? 58 : 100); if (p.num) { x.font = '800 124px "Saira Condensed",Arial Narrow,sans-serif'; x.fillText(p.num, W / 2, 172); } });
 }
@@ -118,6 +130,7 @@ class Actor {
     BONES.forEach(([n, par, x, y, z], i) => { const b = this.b[i]; if (par < 0) b.position.set(x, y, z); else { const P = BONES[par]; b.position.set(x - P[2], y - P[3], z - P[4]); this.b[par].add(b); } });
     const geo = bodyGeometry(p.look, kit, kind); this.mesh = new T.SkinnedMesh(geo, lam); this.mesh.frustumCulled = false; this.mesh.add(this.b[0]); root.add(this.mesh); this.mesh.updateMatrixWorld(true); const skel = new T.Skeleton(this.b); this.mesh.bind(skel);
     { const o = new T.SkinnedMesh(geo.userData.line, lineMat); o.frustumCulled = false; o.bind(skel, this.mesh.bindMatrix); root.add(o); this.line = o; }
+    { const b = new T.Mesh(BLOBG, BLOB); b.rotation.x = -PI / 2; b.position.y = .014; b.renderOrder = 1; root.add(b); this.blob = b; }
     this.sh = SH.map(m => { const s = new T.SkinnedMesh(geo, m); s.frustumCulled = false; s.renderOrder = 1; s.bind(skel, this.mesh.bindMatrix); root.add(s); return s; });
     this.rest = this.b.map(b => b.position.clone()); this.tq = this.b.map(() => new Q()); this.eu = new Float32Array(N * 3); this.hip = new V3(0, .95, 0); this.ht = new V3(0, .95, 0);
     if (kind !== 'ump') { const tx = nameTexture(p, kit), pl = new T.Mesh(new T.PlaneGeometry(.36, .27), new T.MeshLambertMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pl.position.set(0, .29, -.139); pl.rotation.y = PI; this.b[1].add(pl); this.tag = pl; }
@@ -268,5 +281,5 @@ const CLIPS = {
 };
 // plain low-poly props, built from the same boxes and tubes
 function prop(draw) { const B = Builder(); draw({ tube: (r, s, c, o) => B.tube('hips', r, s, c, o), box: (...a) => B.box('hips', ...a) }); return new T.Mesh(B.done(), lamStatic); }
-return { Actor, shotPose, PO, IX, CLIPS, prop };
+return { Actor, shotPose, PO, IX, CLIPS, prop, setShadows };
 })();

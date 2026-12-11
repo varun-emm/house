@@ -89,6 +89,10 @@ h4{font-size:18px;font-weight:700;margin:12px 0 6px;color:var(--mut)}.chips{disp
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,#0000 38%,#02040ee0 100%);animation:vg .88s ease-in-out infinite}@keyframes vg{0%,100%{opacity:.75}12%{opacity:1}}
 #cine{position:fixed;inset:0;pointer-events:none;overflow:hidden}#cine:before,#cine:after{content:"";position:absolute;left:0;right:0;height:calc(11vh + var(--st));background:#04060f;transition:transform .25s}#cine:before{top:0;transform:translateY(-101%)}#cine:after{bottom:0;transform:translateY(101%)}#cine.go:before,#cine.go:after{transform:none}#cine i,#cine u{position:absolute;display:none;font-style:normal;text-decoration:none}#cine.go u{display:block;right:calc(14px + var(--sr));top:calc(var(--st) + 14px);font-size:15px;color:var(--mut);z-index:1}#cine.rep i{display:block;left:calc(14px + var(--sl));top:calc(11vh + var(--st) + 14px);background:var(--c);color:#fff;font-weight:800;font-size:24px;padding:2px 16px 4px;transform:skewX(-9deg)}
 #wipe{position:fixed;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--y) 0 50%,var(--b) 50%);transform:translateX(-130%) skewX(-14deg);width:130%}#wipe.go{animation:wp .5s cubic-bezier(.5,0,.4,1)}@keyframes wp{0%{transform:translateX(-130%) skewX(-14deg)}100%{transform:translateX(120%) skewX(-14deg)}}
+.seg6{margin:10px 0;font-size:19px;font-weight:700}
+.seg6 div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.seg6 button{font:inherit;font-size:14px;font-weight:700;color:#c9cfe0;background:#ffffff14;border:0;border-radius:10px;padding:10px 4px}
+.seg6 button[aria-pressed=true]{background:var(--y);color:#151515}
 .seg3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-size:19px;font-weight:700}
 .seg3 div{display:flex;background:#ffffff14;border-radius:12px;padding:3px}
 .seg3 button{font:inherit;font-size:13px;font-weight:700;color:#c9cfe0;background:none;border:0;border-radius:9px;padding:8px 10px}
@@ -133,5 +137,5 @@ body.plain #c,body.plain #radar{visibility:hidden}
 <div id="adv" class="hid"><canvas width="320" height="320"></canvas><b></b><em></em></div><div id="cine"><i></i><u>Tap to skip</u></div><div id="wipe"></div><div id="net" class="hid"></div><div id="drs" class="hid"></div><div id="cap"></div>
 <div id="sh" class="hid"></div>
 <script src="three.min.js"></script>
-<script src="data.js?v=15"></script><script src="rules.js?v=15"></script><script src="world.js?v=15"></script><script src="actors.js?v=15"></script><script src="voice.js?v=15"></script><script src="scenes.js?v=15"></script><script src="league.js?v=15"></script><script src="net.js?v=15"></script><script src="game.js?v=15"></script>
+<script src="data.js?v=16"></script><script src="rules.js?v=16"></script><script src="world.js?v=16"></script><script src="actors.js?v=16"></script><script src="voice.js?v=16"></script><script src="scenes.js?v=16"></script><script src="league.js?v=16"></script><script src="net.js?v=16"></script><script src="game.js?v=16"></script>
 </body></html>
