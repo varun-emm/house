@@ -1,4 +1,4 @@
-const BUILD = { v: 11, name: 'Sobers', date: '11 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 12, name: 'Hobbs', date: '11 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -90,7 +90,7 @@ function prep(keep) {
   G.ball = null; G.act = null; G.out = null; G.segs = null; G.plan = null; G.aiAct = null; G.throw = null; G.queue = null; G.qLate = false; G.caught = false; G.taken = false; G.runN = 0;
   G.slow = 0; MB.zoom = 0; G.kind = null; G.pwB = null; G.pwH = null; G.smash = null; G.fall = null; G.ghostBall = null; W.ghost.visible = false; W.stars(null); G.entry = -1; G.pwDone = null; Dir.rec.clear(); CK.env.dew = !G.nets && G.m.cur === 1; { const c = clutch(); W.moodT = c ? .62 : 1; $('vig').classList.toggle('hid', !c); }
   if (!keep) { G.armed = false; G.avail = G.ub ? powerOf(i.bat, i.st, 'bat') : powerOf(i.bowl, i.bowler, 'bowl'); const ap = G.nets ? null : G.ub ? powerOf(i.bowl, i.bowler, 'bowl') : powerOf(i.bat, i.st, 'bat'); G.aiPw = ap && rnd() < (G.ub ? 1 / (6 - i.balls % 6) : .24) ? ap : null; if (G.bt.soft) { const no = x => x && ['toe', 'leg', 'face'].includes(x.id); if (no(G.aiPw)) G.aiPw = null; if (no(G.avail)) G.avail = null; }
-    if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); else if (G.m ? G.m.inns.length && (I().balls > 1 || G.m.cur > 0) : false) Dir.voice.chat({ p: .55, tags: chatTags() }); }
+    if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 });  }
   G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; G.ready = !G.ub; G.rt = 0; if (G.st) G.st.nodT = undefined; batCam(true); hud(); radar(true);
   $('bat').classList.toggle('hid', !G.ub); $('bowl').classList.toggle('hid', G.ub); $('mt').classList.add('hid'); $('ban').classList.remove('go'); $('spd').textContent = '';
   const el = $('hint'); el.classList.add('hid');
@@ -175,7 +175,7 @@ function tapRelease() { if (G.tap != null) return; const m = G.t / G.run; G.tap 
 
 // ---------- the ball ----------
 function startRun() {
-  G.rc = 1; if (G.m) Dir.voice.runIn();
+  G.rc = 1; if (G.m && Math.random() < .2) Dir.voice.runIn();
   G.phase = 'runup'; powerUI(); G.t = 0; G.run = G.spin ? 1.5 : 2.0; G.z0 = G.spin ? -14.6 : -22; G.bwl.play('bowl', {}); G.bwl.u = -G.run;
   for (const f of G.F) if (!f.bowler && !f.keeper) f.a.play('ready', {});
   if (G.ub) { const lv = CK.levelBowl(set.bowl), c = G.nets ? { ballsLeft: 60, acc: lv.acc } : { ballsLeft: ballsLeft(), acc: lv.acc }; G.next = G.aiPw ? powerBall(G.aiPw.id) : CK.aiDelivery(G.bo, G.side, c); }
@@ -323,11 +323,11 @@ function talk(o) {
   if (G.kind === 'power') return say('face', { pri: 2 });
   if (G.pwDone && (r.four || r.six)) return say({ heli: 'sky', moon: 'sky', stand: 'smash' }[G.pwDone] || (r.six ? 'six' : 'four'), { pri: 3 });
   if (o.fifty) return say('fifty', { pri: 3 }); if (o.hot && Math.random() < .5) return say('hot', { pri: 2 });
-  if (r.six) return say(twice ? 'six2' : 'six', { p: .95, pri: 2 }); if (r.four) return say(G.act && G.act.res && G.act.res.kind === 'edge' ? 'edge4' : twice ? 'four2' : 'four', { p: .85, pri: 2 });
-  if (o.sub && o.sub.startsWith('Dropped')) return say('dropped', { pri: 2 }); if (r.noball) return say('noball', { p: .9 }); if (r.wide) return say('wide', { p: .9 });
-  // every ordinary ball gets a call nine times in ten: sometimes an old full line, mostly a fresh put-together one
+  if (r.six) return say(twice ? 'six2' : 'six', { pri: 2 }); if (r.four) return say(G.act && G.act.res && G.act.res.kind === 'edge' ? 'edge4' : twice ? 'four2' : 'four', { pri: 2 });
+  if (o.sub && o.sub.startsWith('Dropped')) return say('dropped', { pri: 2 }); // everything else is an ordinary ball: a call one time in five, and never over the top of a chat
+  if (Math.random() > .2 || Dir.voice.cat() === 'chat') return; if (r.noball) return say('noball'); if (r.wide) return say('wide');
   const kind = !G.segs && G.kind === 'keeper' && G.act ? 'beat' : ['dot', 'one', 'two', 'three'][Math.min(3, r.runs || 0)] || 'dot';
-  if (Math.random() > .9) return; if (o.press && Math.random() < .25 && say('press', { pri: 1 })) return; if (kind === 'beat' && Math.random() < .25 && say('beaten', { pri: 1 })) return; if (kind === 'one' && Math.random() < .08 && say('single', { pri: 1 })) return;
+  if (o.press && Math.random() < .25 && say('press', { pri: 1 })) return; if (kind === 'beat' && Math.random() < .25 && say('beaten', { pri: 1 })) return; if (kind === 'one' && Math.random() < .08 && say('single', { pri: 1 })) return;
   Dir.voice.ball(kind, { press: !!o.press });
 }
 // what the commentators could chat about right now
@@ -338,7 +338,7 @@ function chatTags() {
 }
 function overTalk() {
   const i = I(), say = Dir.voice.say; if (ballsLeft() === 6) return say('last', { pri: 3 });
-  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : Math.random() < .6 ? Dir.voice.chat({ tags: chatTags() }) : say('over', { p: .7 });
+  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : say('over', { p: .3 });
 }
 function bigScreen() {
   if (G.nets || !G.m || !G.m.inns.length) return W.screen({ big: G.nets ? 'NETS' : G.m ? `${G.m.a} v ${G.m.b}` : 'FIVE OVERS' }); const i = I(), t = CK.TEAMS[i.bat], nb = need();
@@ -619,7 +619,7 @@ function step(rdt) {
   W.update(dt);
   { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); }
   // the commentators fill any quiet moment during a match
-  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (G.gap || .5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; G.gap = .15 + Math.random() * .4; Dir.voice.chat({ tags: chatTags() }); } }
+  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; Dir.voice.chat({ tags: chatTags() }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
   aura.visible = !!G.st && ['wait', 'aim', 'runup', 'flight'].includes(G.phase) && formOf() > 0; if (aura.visible) { aura.position.copy(G.st.root.position); aura.position.y = 1.05; aura.material.opacity = .45 + Math.sin(W.t * 6) * .12; }
   if (!G.paused) { for (const k in pool) if (pool[k].live) pool[k].update(dt); if (ump.root.visible) ump.update(dt); if (G.phase === 'flight' || G.phase === 'after' || (G.phase === 'runup' && G.bwl.u > -.6)) Dir.rec.grab(rdt); }

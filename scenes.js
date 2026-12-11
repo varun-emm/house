@@ -24,14 +24,14 @@ function makeScenes(A) {
   // Lines are short conversations. Chat can be cut off mid-sentence when something happens on the field.
   const WHO = { m: 'Mick', h: 'Harriet' };
   const voice = (() => {
-    const bags = {}, buf = {}; let curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
+    const bags = {}, buf = {}; let last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=11').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=12').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
     // play turns one after another with human-sized gaps
-    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; curW = t[1]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
+    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; last = cat; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; curW = t[1]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
       if (!b) { tm = setTimeout(fin, guess); return; } b.then(d => { if (id !== run) return; if (!d) { tm = setTimeout(fin, guess); return; } cur = snd.voice(d); if (!cur) { tm = setTimeout(fin, guess); return; } tm = setTimeout(fin, d.duration * 1000); }); }; next(); };
     // running chat. Two kinds: the long recorded stories (told in parts), and chats put together from small pools
     // (characters, would-you-rather, little debates, callbacks). A chat cut off by the cricket carries on from the cut line.
@@ -72,7 +72,7 @@ function makeScenes(A) {
         let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } l = l.slice(Math.min(st.cur.k || 0, l.length - 1)); let turns = l; pre = 0;
         if (st.cur.cut) { const r = deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
         keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
-      who: () => on ? curW : null,
+      who: () => on ? curW : null, last: () => last,
       // one line from a pool, e.g. 'tb.h'
       line(key, o = {}) { if (!set.voice) return false; const p = o.pri === undefined ? 1 : o.pri; if (on && p <= pri) return false; const t = turn(pick(key)); if (!t) return false; start([t], p, 'line'); play([t]); return true; },
       // 'here he comes' as the bowler starts his run, if nobody's mid-sentence
