@@ -1,4 +1,4 @@
-const BUILD = { v: 14, name: 'Trumper', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 15, name: 'Hutton', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
