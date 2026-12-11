@@ -26,7 +26,7 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let curK = 0, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=9').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=10').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
@@ -44,8 +44,12 @@ function makeScenes(A) {
     // pick from a pool without repeating until the pool is used up (remembered between matches)
     const pick = k => { const l = K[k]; if (!l || !l.length) return null; let u = st.used[k] || []; if (u.length >= l.length) u = u.slice(-1); const free = l.map((_, n) => n).filter(n => !u.includes(n)), n = R(free.length ? free : l.map((_, n) => n)); u.push(n); st.used[k] = u; return [k, n]; };
     const turn = r => r && K[r[0]] && K[r[0]][r[1]];
-    const compose = () => {
-      const q = [], add = r => { if (r) q.push(r); }, x = Math.random(), known = st.seen.filter(c => K['cb.' + c]);
+    const compose = (tags = []) => {
+      const q = [], add = r => { if (r) q.push(r); }, known = st.seen.filter(c => K['cb.' + c]); let x = Math.random();
+      // talk about the match itself a good chunk of the time
+      const live = tags.filter(t => K['an.' + t + '.m']);
+      if (live.length && Math.random() < .42) { const sp = live.filter(t => !['crowd', 'pitch', 'field', 'even'].includes(t)), tg = sp.length && Math.random() < .7 ? R(sp) : R(live), a = Math.random() < .55 ? 'm' : 'h', b = other(a); add(pick('an.' + tg + '.' + a)); add(pick('ag.' + b)); if (Math.random() < .5) add(pick('ax.' + R([a, b]))); return q; }
+      x = Math.random();
       if (x < .34 || (x < .48 && !known.length)) { // a character story
         const cs = Object.keys(K).filter(k => k.startsWith('i.')).map(k => k.slice(2)), c = R(cs.filter(c => c !== st.last) .length ? cs.filter(c => c !== st.last) : cs), tel = K['i.' + c][0][1], lis = other(tel); st.last = c; if (!st.seen.includes(c)) st.seen.push(c);
         add(pick('i.' + c)); add(pick('nu.' + lis)); add(pick('f.' + tel)); add(pick('re.' + lis)); if (Math.random() < .6) add(pick('top.' + tel)); if (Math.random() < .2) add(pick('cl.' + R(['m', 'h'])));
@@ -64,10 +68,12 @@ function makeScenes(A) {
       stop: () => { if (on && cat === 'chat') cutAt(); stop(); cap(null); }, talking: () => on, cat: () => on ? cat : '',
       // carry on the chat if nobody is talking
       chat(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false;
-        if (!st.cur) st.cur = Math.random() < .28 && S.length ? { s: 1, k: 0 } : { q: compose(), k: 0 };
+        if (!st.cur) st.cur = Math.random() < .2 && S.length ? { s: 1, k: 0 } : { q: compose(o.tags), k: 0 };
         let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } l = l.slice(Math.min(st.cur.k || 0, l.length - 1)); let turns = l; pre = 0;
         if (st.cur.cut) { const r = deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
         keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
+      // 'here he comes' as the bowler starts his run, if nobody's mid-sentence
+      runIn(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false; const t = turn(pick('ru.' + (Math.random() < .7 ? 'm' : 'h'))); if (!t) return false; pri = 0; cat = 'ru'; play([t]); return true; },
       // a call after an ordinary ball: [opener] + what happened + [a word from the other one]
       ball(kind, o = {}) { if (!set.voice || (o.p !== undefined && Math.random() > o.p)) return false; if (on && pri >= 1) return false;
         const a = Math.random() < .7 ? 'm' : 'h', b = other(a), q = []; if (Math.random() < .25) q.push(pick('op.' + a)); q.push(pick(kind + '.' + a)); if (o.press && Math.random() < .7) q.push(pick('tp.' + b)); else if (Math.random() < .45) q.push(pick(BALL[kind] + '.' + b));

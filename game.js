@@ -1,4 +1,4 @@
-const VERSION = '9 (11 Dec 2026)'; // the GitHub build fills this in
+const BUILD = { v: 10, name: 'Bradman', date: '11 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -51,6 +51,7 @@ function resize() { const w = innerWidth, h = innerHeight; portrait = h > w; R.s
 addEventListener('resize', resize); resize();
 const MB = { cut: true, zoom: 0, tex: null, pq: new T.Quaternion(), pp: new V3(), w: 0, h: 0 };
 const camS = { p: new V3(), l: new V3(0, 1, 0), f: 40, wp: new V3(0, 6, 30), wl: new V3(), wf: 40, kp: 4, kl: 6 };
+const sm = x => x * x * (3 - 2 * x);
 const setCam = (p, l, f, cut, kp = 4, kl = 6) => { camS.wp.set(...p); camS.wl.set(...l); camS.wf = f; camS.kp = kp; camS.kl = kl; if (cut) { MB.cut = true; camS.p.copy(camS.wp); camS.l.copy(camS.wl); camS.f = f; } };
 const F = (p, l) => portrait ? p : l;
 
@@ -89,7 +90,7 @@ function prep(keep) {
   G.ball = null; G.act = null; G.out = null; G.segs = null; G.plan = null; G.aiAct = null; G.throw = null; G.queue = null; G.qLate = false; G.caught = false; G.taken = false; G.runN = 0;
   G.slow = 0; MB.zoom = 0; G.kind = null; G.pwB = null; G.pwH = null; G.smash = null; G.fall = null; G.ghostBall = null; W.ghost.visible = false; W.stars(null); G.entry = -1; G.pwDone = null; Dir.rec.clear(); CK.env.dew = !G.nets && G.m.cur === 1; { const c = clutch(); W.moodT = c ? .62 : 1; $('vig').classList.toggle('hid', !c); }
   if (!keep) { G.armed = false; G.avail = G.ub ? powerOf(i.bat, i.st, 'bat') : powerOf(i.bowl, i.bowler, 'bowl'); const ap = G.nets ? null : G.ub ? powerOf(i.bowl, i.bowler, 'bowl') : powerOf(i.bat, i.st, 'bat'); G.aiPw = ap && rnd() < (G.ub ? 1 / (6 - i.balls % 6) : .24) ? ap : null; if (G.bt.soft) { const no = x => x && ['toe', 'leg', 'face'].includes(x.id); if (no(G.aiPw)) G.aiPw = null; if (no(G.avail)) G.avail = null; }
-    if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); else if (G.m ? G.m.inns.length && (I().balls > 1 || G.m.cur > 0) : false) Dir.voice.chat({ p: .55 }); }
+    if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); else if (G.m ? G.m.inns.length && (I().balls > 1 || G.m.cur > 0) : false) Dir.voice.chat({ p: .55, tags: chatTags() }); }
   G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; G.ready = !G.ub; G.rt = 0; if (G.st) G.st.nodT = undefined; batCam(true); hud(); radar(true);
   $('bat').classList.toggle('hid', !G.ub); $('bowl').classList.toggle('hid', G.ub); $('mt').classList.add('hid'); $('ban').classList.remove('go'); $('spd').textContent = '';
   const el = $('hint'); el.classList.add('hid');
@@ -144,6 +145,12 @@ function powerShot(id, p0, v, mode) {
   for (const sp of mode === 'shot' ? [36, 39, 43] : [34, 38, 44]) for (const o of [0, .08, -.08, .16, -.16, .25, -.25, .36, -.36, .5, -.5]) { const q = mk(th + o, sp, mode === 'shot' ? .58 : .03); const sim = CK.simulate(p, q); last = { v: q, sim }; if (sim.out && !CK.planFielding(sim, FF)) return last; }
   return last;
 }
+// run-up: batting, a long lens on the bowler then back to your view before he lets go; bowling, over his shoulder as he runs in
+function runCam() {
+  const q = clamp(G.t / G.run, 0, 1), p = G.bwl.root.position, cut = !!G.rc; G.rc = 0;
+  if (G.ub) { if (q < .52 && !(G.aiPw && G.aiPw.id === 'ghost')) setCam([.12 * G.side + .35, F(3.05, 2.8), F(17.6, 16.9)], [p.x, 1.35 - q * .3, p.z], F(12, 8.5) + q * F(7, 4), cut, 5, 9); else setCam([.12 * G.side, F(2.75, 2.5), F(16.9, 16.2)], [.06 * G.side, F(.5, .9), -2], F(41, 29) * (clutch() ? .91 : 1), false, 6, 8); }
+  else if (q < .72) { const s = Math.sign(G.bx) || 1; setCam([p.x + s * .95, 1.95, p.z - 3.3 + q * .4], [p.x * .3, 1.05, 8], F(50, 38), cut, 6, 8); } else batCam(false);
+}
 function batCam(cut) {
   if (G.ub) setCam([.12 * G.side, F(2.75, 2.5), F(16.9, 16.2)], [.06 * G.side, F(.5, .9), -2], F(41, 29) * (clutch() ? .91 : 1), cut);
   else setCam([F(-.2, -.4) * Math.sign(G.bx), 5.4, -24.6], [0, F(.15, .5), F(5.4, 6)], F(27, 21), cut);
@@ -167,6 +174,7 @@ function tapRelease() { if (G.tap != null) return; const m = G.t / G.run; G.tap 
 
 // ---------- the ball ----------
 function startRun() {
+  G.rc = 1; if (G.m) Dir.voice.runIn();
   G.phase = 'runup'; powerUI(); G.t = 0; G.run = G.spin ? 1.5 : 2.0; G.z0 = G.spin ? -14.6 : -22; G.bwl.play('bowl', {}); G.bwl.u = -G.run;
   for (const f of G.F) if (!f.bowler && !f.keeper) f.a.play('ready', {});
   if (G.ub) { const lv = CK.levelBowl(set.bowl), c = G.nets ? { ballsLeft: 60, acc: lv.acc } : { ballsLeft: ballsLeft(), acc: lv.acc }; G.next = G.aiPw ? powerBall(G.aiPw.id) : CK.aiDelivery(G.bo, G.side, c); }
@@ -295,9 +303,15 @@ function talk(o) {
   if (Math.random() > .9) return; if (o.press && Math.random() < .25 && say('press', { pri: 1 })) return; if (kind === 'beat' && Math.random() < .25 && say('beaten', { pri: 1 })) return; if (kind === 'one' && Math.random() < .08 && say('single', { pri: 1 })) return;
   Dir.voice.ball(kind, { press: !!o.press });
 }
+// what the commentators could chat about right now
+function chatTags() {
+  const i = I(), t = ['crowd', 'pitch', 'field']; if (!i) return t; const o = i.over || [], r = o.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0), w = o.filter(x => x === 'W').length;
+  if (i.balls < 6) t.push('start'); if (ballsLeft() <= 6) t.push('death'); if (G.m.cur === 1) { t.push('chase'); if (CK.env && CK.env.dew) t.push('dew'); }
+  if (o.length >= 3) t.push(r >= o.length * 1.8 ? 'bat' : w || r <= o.length * .7 ? 'bowl' : 'even'); else t.push('even'); return t;
+}
 function overTalk() {
   const i = I(), say = Dir.voice.say; if (ballsLeft() === 6) return say('last', { pri: 3 });
-  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : Math.random() < .6 ? Dir.voice.chat() : say('over', { p: .7 });
+  const r = i.over.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0); r >= 14 ? say('big', { p: .85 }) : r <= 4 ? say('tight', { p: .85 }) : Math.random() < .6 ? Dir.voice.chat({ tags: chatTags() }) : say('over', { p: .7 });
 }
 function bigScreen() {
   if (G.nets || !G.m || !G.m.inns.length) return W.screen({ big: G.nets ? 'NETS' : G.m ? `${G.m.a} v ${G.m.b}` : 'FIVE OVERS' }); const i = I(), t = CK.TEAMS[i.bat], nb = need();
@@ -325,13 +339,13 @@ const tmp = new V3();
 function ballTo(x, y, z) { W.ball.position.set(x, y, z); }
 function tick(dt) {
   G.t += dt; const ph = G.phase;
-  if (ph === 'wait') { W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.05 && G.t - G.rt > .7) startRun(); }
+  if (ph === 'wait') { if (G.ub) { const k = sm(clamp(G.t / 3, 0, 1)); setCam([.12 * G.side, F(2.85, 2.6) - k * .1, F(18.2, 17.4) - k * 1.3], [.06 * G.side, F(.5, .9), -2], F(41, 29), false, 2, 3); } W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.05 && G.t - G.rt > .7) startRun(); }
   else if (ph === 'aim') { W.ball.position.copy(G.bwl.handPos(tmp)); }
   else if (ph === 'runup') {
     const u = G.t - G.run; G.bwl.u = u; G.bwl.at(G.bx, G.z0 + (-9.0 - G.z0) * clamp(G.t / G.run, 0, 1)); W.ball.position.copy(G.bwl.handPos(tmp));
     if (G.ub && u > -.75 && !(G.aiPw && G.aiPw.id === 'ghost')) { W.mark.visible = true; W.mark.position.set(G.next.target.x, .03, G.next.target.z); }
     if (!G.ub) { $('mt').querySelector('.nd').style.left = clamp(G.t / G.run, 0, 1) * 100 + '%'; }
-    if (u > -.35) G.st.lift = true; if (u >= 0) release();
+    runCam(); if (u > -.35) G.st.lift = true; if (u >= 0) release();
   }
   if (G.phase === 'flight') {
     G.tB += dt * G.ts; const b = G.ball; G.bwl.u = G.t; if (G.t < .5) G.bwl.root.position.z = -9 + G.t * 4; else if (G.bwl.name === 'bowl') G.bwl.play('ready', {});
@@ -420,8 +434,8 @@ function followCam(dt, t) {
 // backdrop for the menus
 let menuA = [];
 function menuScene(dt) {
-  if (!menuA.length) { clearField(); ump.root.visible = false; W.ball.visible = false; W.resetStumps(); W.mark.visible = W.line.visible = W.ring.visible = false; const me = set.team, ot = set.opp; const list = [[me, CK.TEAMS[me].cap, -.5, 3.0, .25], [ot, CK.TEAMS[ot].cap, .56, 2.4, -.3]]; menuA = list.map(([tm, k, x, z, r]) => { const a = actor(tm, k, 'bat'); a.mirror(false).at(x, z, r); a.play('batIdle', {}); a.k = 14; return a; }); menuA[0].play('batCheer', {}); }
-  const t = G.t * .16; setCam(portrait ? [Math.sin(t) * .7, 1.75, 9.6] : [-2.6 + Math.sin(t) * .4, 1.7, 8.6], portrait ? [0, 1.22, 2.6] : [-1.1, 1.25, 2.6], portrait ? 31 : 27, false, 3, 3);
+  // menus sit on a plain background now: just keep the field empty
+  if (!menuA.length) { menuA = [1]; clearField(); ump.root.visible = false; W.ball.visible = false; W.mark.visible = W.line.visible = W.ring.visible = false; }
 }
 
 const Dir = makeScenes({ opp: () => G.m && G.m.ai || set.opp, my: () => G.m && G.m.you || set.team, G, W, scene, R, setCam, actor, clearField, ump, snd, set, pool, ctx, I });
@@ -454,7 +468,7 @@ canvas.addEventListener('pointermove', e => { if (!pd || e.pointerId !== pd.id) 
   if (G.phase === 'aim') { const k = 5.2 / Math.min(innerWidth, 560), kz = 15 / innerHeight; G.tgt.x = clamp(G.tgt.x - (e.clientX - pd.lx) * k, -1.5, 1.5); G.tgt.z = clamp(G.tgt.z - (e.clientY - pd.ly) * kz * 1.6, -3, 8.9); aimMarks(); $('hint').classList.add('hid'); }
   pd.lx = e.clientX; pd.ly = e.clientY; const dx = e.clientX - pd.x, dy = e.clientY - pd.y;
   if (!pd.used && G.ub && Math.hypot(dx, dy) > 26) { pd.used = true; userSwipe(dx, dy); } });
-const up = e => { if (pd && !pd.used && G.phase === 'after' && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 12) G.skip = true; pd = null; };
+const up = e => { const tap = pd && !pd.used && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < 12; if (tap && G.phase === 'after') G.skip = true; if (tap && G.phase === 'wait' && G.ub && !G.ready) nod(); pd = null; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => pd = null);
 document.addEventListener('touchmove', e => { if (!e.target.closest('#sh,#dels')) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
 const setMode = m => { G.mode = m; for (const b of $('modes').children) b.classList.toggle('on', b.dataset.m === m); };
@@ -474,14 +488,14 @@ function menu() {
   G.phase = 'menu'; G.paused = false; G.nets = null; G.m = null; menuA = []; W.setCrowd(set.team, set.opp); W.screen({ big: `${set.team} v ${set.opp}` }); W.clearCracks(); W.power(0); W.stars(null); W.ghost.visible = false; W.ads();
   const sv = store.get('save', null), ok = sv && !sv.done && sv.xi && sv.inns && sv.inns.length && !(sv.season && !Lg.owns(sv)), cur = Lg.current(), it = (go, n, d) => `<button class="mi" data-go="${go}"><b>${n}</b><span>${d}</span></button>`; let live = '';
   if (ok) { const i = CK.inn(sv); live += it('resume', 'Resume match', `${sv.a} v ${sv.b}: ${i.bat} ${i.runs}/${i.wk} (${CK.overs(i.balls)})`); } if (cur) live += it('lhub', 'Your ' + cur.name.toLowerCase(), cur.text);
-  sheet(`<h1>Five Overs</h1><div class="mlist">${live ? `<div class="live">${live}</div>` : ''}${it('quick', 'Quick match', 'One game, any two teams')}${it('tleague', 'League', 'Full season with playoffs')}${it('trr', 'Round robin', 'Everyone plays everyone')}${it('tko', 'Knockout', 'Win or go home')}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings</button></div></div>`, 'menu'); W.idle = .12;
+  sheet(`<h1>Five Overs</h1><div class="mlist">${live ? `<div class="live">${live}</div>` : ''}${it('quick', 'Quick match', 'One game, any two teams')}${it('tleague', 'League', 'Full season with playoffs')}${it('trr', 'Round robin', 'Everyone plays everyone')}${it('tko', 'Knockout', 'Win or go home')}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings${G.upd ? '<i class="badge">New</i>' : ''}</button></div></div>`, 'menu'); W.idle = .12;
 }
 // put two teams on the field and go to the toss
 function startMatch(o) { CK.setXI(o.you, o.xi ? o.xi[o.you] : CK.TEAMS[o.you].first); CK.setXI(o.opp, o.xi ? o.xi[o.opp] : CK.TEAMS[o.opp].first); Dir.abort(); clearField(); purge(); G.st = null; G.F = []; Dir.newTeams(); menuA = []; G.nets = null; G.m = CK.newMatch({ you: o.you, a: o.you, b: o.opp, overs: o.overs }); if (o.season) G.m.season = o.season; W.setCrowd(o.you, o.opp); W.screen({ big: `${o.you} v ${o.opp}` }); toss(); }
 function settings(back) {
   const word = n => n <= 2 ? 'Very easy' : n <= 4 ? 'Easy' : n <= 6 ? 'Normal' : n <= 8 ? 'Hard' : 'Very hard';
   const sl = (id, n, sub) => `<label class="sl"><em id="${id}v">${set[id]} · ${word(set[id])}</em>${n}<input type="range" id="${id}s" min="1" max="10" step="1" value="${set[id]}"><small><span>${sub}</span></small></label>`;
-  sheet(`<h2>Settings</h2>${sl('bat', 'AI batting', 'How well they bat against you')}${sl('bowl', 'AI bowling', 'How fast, accurate and hard to time')}<button class="tog" data-go="auto" aria-pressed="${set.auto}"><span>Auto bat timing<small>You pick the shot, your batter times it</small></span><i></i></button><button class="tog" data-go="ring" aria-pressed="${set.ring}">Timing ring<i></i></button><button class="tog" data-go="blur" aria-pressed="${set.blur}">Motion blur<i></i></button><div class="seg3"><span>Cut scenes</span><div>${[['every', 'Every ball'], ['some', 'Now and then'], ['off', 'Off']].map(([k, n]) => `<button data-go="scenes" data-v="${k}" aria-pressed="${set.scenes === k}">${n}</button>`).join('')}</div></div><button class="tog" data-go="voice" aria-pressed="${set.voice}">Commentary<i></i></button><button class="tog" data-go="sound" aria-pressed="${set.sound}">Sound<i></i></button>${G.m && G.m.inns.length && !G.m.done ? '<button class="btn" data-go="sim">Simulate overs</button>' : '<p style="margin:12px 0 0;font-size:16px;color:var(--mut)">Simulate overs shows up here once a match is on.</p>'}<button class="btn pri" data-go="${back}">Done</button><p class="ver">Five Overs · version ${VERSION}</p>`);
+  sheet(`<h2>Settings</h2>${sl('bat', 'AI batting', 'How well they bat against you')}${sl('bowl', 'AI bowling', 'How fast, accurate and hard to time')}<button class="tog" data-go="auto" aria-pressed="${set.auto}"><span>Auto bat timing<small>You pick the shot, your batter times it</small></span><i></i></button><button class="tog" data-go="ring" aria-pressed="${set.ring}">Timing ring<i></i></button><button class="tog" data-go="blur" aria-pressed="${set.blur}">Motion blur<i></i></button><div class="seg3"><span>Cut scenes</span><div>${[['every', 'Every ball'], ['some', 'Now and then'], ['off', 'Off']].map(([k, n]) => `<button data-go="scenes" data-v="${k}" aria-pressed="${set.scenes === k}">${n}</button>`).join('')}</div></div><button class="tog" data-go="voice" aria-pressed="${set.voice}">Commentary<i></i></button><button class="tog" data-go="sound" aria-pressed="${set.sound}">Sound<i></i></button>${G.m && G.m.inns.length && !G.m.done ? '<button class="btn" data-go="sim">Simulate overs</button>' : '<p style="margin:12px 0 0;font-size:16px;color:var(--mut)">Simulate overs shows up here once a match is on.</p>'}<button class="btn pri" data-go="${back}">Done</button><div class="upd"><button class="btn" data-go="upd" ${G.upd ? 'data-ready="1"' : ''}>${G.upd ? `Update to ${G.upd.v} · ${G.upd.name}` : 'Check for updates'}</button><p id="updmsg">${G.upd ? 'A new version is ready. Your saved match and season stay.' : ''}</p></div><p class="ver">Five Overs · version ${BUILD.v} · ${BUILD.name}${BUILD.date ? ' · ' + BUILD.date : ''}</p>`);
   for (const id of ['bat', 'bowl']) $(id + 's').oninput = e => { set[id] = +e.target.value; $(id + 'v').textContent = set[id] + ' · ' + word(set[id]); saveSet(); };
 }
 function pause() { G.paused = true; sheet(`<h2>Paused</h2><button class="btn pri" data-go="unpause">Carry on</button>${G.nets ? `<div class="two"><button class="btn" data-go="nkind">${G.nets.kind === 'spin' ? 'Face pace' : 'Face spin'}</button><button class="btn" data-go="nbat">Next batter</button></div>` : '<button class="btn" data-go="card">Scorecard</button><button class="btn" data-go="sim">Simulate overs</button>'}<button class="btn" data-go="psettings">Settings</button><button class="btn" data-go="quit">${G.nets ? 'Leave nets' : 'Save and leave'}</button>`); }
@@ -529,13 +543,14 @@ function showResult() {
 }
 const acts = {
   play() { startMatch({ you: set.team, opp: set.opp, overs: set.overs }); }, again() { startMatch({ you: G.m.you, opp: G.m.ai, overs: G.m.overs }); },
-  call() { const c = $('coin'); sh.querySelectorAll('.btn').forEach(b => b.disabled = true); c.classList.add('sp'); Dir.voice.warm(['start', 'toss', 'six', 'four', 'caught', 'bowled']); const won = Math.random() < .5; if (set.scenes) { closeSheet(); menuA = []; Dir.play([Dir.S.toss()], () => afterToss(won)); } else setTimeout(() => afterToss(won), 1050); },
+  call() { const c = $('coin'); sh.querySelectorAll('.btn').forEach(b => b.disabled = true); c.classList.add('sp'); Dir.voice.warm(['start', 'toss', 'six', 'four', 'caught', 'bowled']); const won = Math.random() < .5; if (set.scenes !== 'off') { closeSheet(); menuA = []; Dir.play([Dir.S.toss()], () => afterToss(won)); } else setTimeout(() => afterToss(won), 1050); },
   first(b) { G.first = b.dataset.b === '1' ? G.m.you : G.m.ai; showPowers(); }, start() { beginInnings(G.first); }, second() { beginInnings(G.m.inns[0].bowl); }, bowler(b) { CK.setBowler(G.m, +b.dataset.k); closeSheet(); prep(); },
   resume() { G.m = store.get('save', null); CK.restore(G.m); clearField(); purge(); Dir.newTeams(); G.st = null; G.F = []; W.setCrowd(G.m.you, G.m.ai); G.nets = null; closeSheet(); menuA = []; const i = I(); G.aiFld = 'normal'; if (i.wk >= 10 || i.balls >= G.m.overs * 6) showBreak(); else if (i.bowler < 0 || (i.balls && i.balls % 6 === 0 && i.prev === i.bowler)) newOver(); else prep(); },
   nets() { G.m = null; clearField(); purge(); G.st = null; G.F = []; for (const t of [set.team, set.opp]) CK.setXI(t, CK.TEAMS[t].first); closeSheet(); menuA = []; G.nets = { n: 0, k: 0, perf: 0, best: 0, kind: 'fast', st: 0, bowler: 0 }; G.nets.bowler = pickNetBowler(); W.ads(); prep(); },
   nkind() { G.nets.kind = G.nets.kind === 'spin' ? 'fast' : 'spin'; G.nets.bowler = pickNetBowler(); acts.unpause(); prep(); }, nbat() { G.nets.st = (G.nets.st + 1) % 11; acts.unpause(); prep(); },
   settings() { settings('menu'); }, psettings() { settings('back'); }, back() { pause(); }, menu, unpause() { closeSheet(); G.paused = false; last = performance.now(); }, card() { sheet(`<h2>Scorecard</h2>${card()}<button class="btn pri" data-go="back">Back</button>`); }, bcard() { sheet(`<h2>Scorecard</h2>${card()}<button class="btn pri" data-go="brk">Back</button>`); }, brk() { showBreak(); }, quit() { clearField(); menu(); },
   auto(b) { set.auto = !set.auto; saveSet(); b.setAttribute('aria-pressed', set.auto); },
+  upd(b) { doUpd(b); },
   scenes(b) { set.scenes = b.dataset.v; saveSet(); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }, voice(b) { set.voice = !set.voice; if (!set.voice) Dir.voice.stop(); saveSet(); b.setAttribute('aria-pressed', set.voice); },
   blur(b) { set.blur = !set.blur; saveSet(); b.setAttribute('aria-pressed', set.blur); },
   sim() { G.simBack = 'pause'; simSheet(); }, simb() { G.simBack = 'bowler'; simSheet(); }, simgo() { runSim('n'); }, siminn() { runSim('inn'); }, simall() { runSim('all'); },
@@ -570,10 +585,13 @@ const Lg = makeLeague({ sheet, acts, set, saveSet, store, BADGE, BOLT, G, snd, s
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, fc = 0;
 function step(rdt) {
+  { const plain = G.phase === 'menu' && !G.m; if (plain !== frame.plain) { frame.plain = plain; document.body.classList.toggle('plain', plain); } }
   const slow = G.slow > 0 && !G.paused; if (slow) G.slow -= rdt; const dt = G.phase === 'scene' ? rdt * Dir.ts : slow ? rdt * .36 : rdt;
   if (!G.paused) { tick(dt); if (G.phase === 'scene') Dir.tick(rdt); if (['wait', 'aim', 'runup', 'flight', 'after'].includes(G.phase)) radar(); }
   W.update(dt);
   { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); }
+  // the commentators fill any quiet moment during a match
+  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && (['wait', 'aim', 'scene', 'idle', 'after', 'flight'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (G.gap || .5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; G.gap = .15 + Math.random() * .4; Dir.voice.chat({ tags: chatTags() }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
   aura.visible = !!G.st && ['wait', 'aim', 'runup', 'flight'].includes(G.phase) && formOf() > 0; if (aura.visible) { aura.position.copy(G.st.root.position); aura.position.y = 1.05; aura.material.opacity = .45 + Math.sin(W.t * 6) * .12; }
   if (!G.paused) { for (const k in pool) if (pool[k].live) pool[k].update(dt); if (ump.root.visible) ump.update(dt); if (G.phase === 'flight' || G.phase === 'after' || (G.phase === 'runup' && G.bwl.u > -.6)) Dir.rec.grab(rdt); }
@@ -581,13 +599,24 @@ function step(rdt) {
   W.crowdMat.uniforms.sc.value = R.domElement.height / (2 * Math.tan(cam.fov * PI / 360));
 }
 function frame(now) {
-  if (!window.__manual) requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); step(dt); present(dt);
+  if (!window.__manual) requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); step(dt); if (!frame.plain) present(dt);
   // drop resolution if the phone can't hold 60
   if (raw < .2) { acc += raw; if (++fc === 90) { const ms = acc / 90 * 1000; if (ms > 19.5 && dpr > 1) { dpr = Math.max(1, dpr - .25); R.setPixelRatio(dpr); resize(); } acc = 0; fc = 0; } }
 }
 setMode('drive'); G.aiFld = 'normal'; menu(); setCam([0, 1.75, 9.6], [0, 1.22, 2.6], 31, true); $('ld').remove();
 document.fonts && document.fonts.load('800 40px "Saira Condensed"').then(() => { W._b = ''; W.ads(); purge(); menuA = []; }).catch(() => { });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !['menu', 'idle'].includes(G.phase) && !G.paused && sh.className === 'hid') pause(); });
+// updates: the GitHub build ships version.json next to the game
+const checkUpd = () => fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
+checkUpd().then(r => { if (!r || !(r.v > BUILD.v)) return; G.upd = r; const b = document.querySelector('#sh [data-go=settings]'); if (b && !b.querySelector('.badge')) b.insertAdjacentHTML('beforeend', '<i class="badge">New</i>'); });
+async function doUpd(b) {
+  const msg = $('updmsg');
+  if (b.dataset.ready) { b.textContent = 'Updating…'; b.disabled = true; try { await fetch('./', { cache: 'reload' }); await fetch('index.html', { cache: 'reload' }); } catch (e) { } location.replace(location.pathname + '?u=' + Date.now()); return; }
+  b.textContent = 'Checking…'; b.disabled = true; const r = await checkUpd(); b.disabled = false;
+  if (!r) { b.textContent = 'Check for updates'; msg.textContent = "Couldn't check. Are you online?"; return; }
+  if (r.v > BUILD.v) { G.upd = r; b.dataset.ready = 1; b.textContent = `Update to ${r.v} · ${r.name}`; msg.textContent = 'A new version is ready. Your saved match and season stay.'; }
+  else { b.textContent = 'Check for updates'; msg.textContent = `You're on the latest version.`; }
+}
 window.__g = { Dir, G, step, powerUI, nod, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();
