@@ -132,6 +132,7 @@ class Actor {
   update(dt) {
     this.t += dt; const f = CLIPS[this.name]; this.eu.fill(0); this.ht.set(0, .95, 0); this.ik = null;
     f(this, this.t, dt);
+    if (this.nodT !== undefined) { const u = this.t - this.nodT, h = IX.head * 3; if (u < .95) this.eu[h] += u < .5 ? Math.sin(u / .5 * PI) * .42 : Math.sin((u - .5) / .45 * PI) * .2; }
     if (this.pose) { if (this.bat) this.bat.visible = true; this.applyPose(this.pose); this.pose = null; return; }
     const k = 1 - Math.exp(-dt * this.k);
     for (let i = 0; i < N; i++) { _e.set(this.eu[i * 3], this.eu[i * 3 + 1], this.eu[i * 3 + 2], 'YXZ'); this.tq[i].setFromEuler(_e); this.b[i].quaternion.slerp(this.tq[i], k); }

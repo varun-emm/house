@@ -89,7 +89,7 @@ function prep(keep) {
   G.slow = 0; MB.zoom = 0; G.kind = null; G.pwB = null; G.pwH = null; G.smash = null; G.fall = null; G.ghostBall = null; W.ghost.visible = false; W.stars(null); G.entry = -1; G.pwDone = null; Dir.rec.clear(); CK.env.dew = !G.nets && G.m.cur === 1; { const c = clutch(); W.moodT = c ? .62 : 1; $('vig').classList.toggle('hid', !c); }
   if (!keep) { G.armed = false; G.avail = G.ub ? powerOf(i.bat, i.st, 'bat') : powerOf(i.bowl, i.bowler, 'bowl'); const ap = G.nets ? null : G.ub ? powerOf(i.bowl, i.bowler, 'bowl') : powerOf(i.bat, i.st, 'bat'); G.aiPw = ap && rnd() < (G.ub ? 1 / (6 - i.balls % 6) : .24) ? ap : null; if (G.bt.soft) { const no = x => x && ['toe', 'leg', 'face'].includes(x.id); if (no(G.aiPw)) G.aiPw = null; if (no(G.avail)) G.avail = null; }
     if (G.aiPw) { snd.zap(); Dir.voice.say('power', { p: .6 }); } else if (clutch()) Dir.voice.say('close', { p: .3 }); else if (G.m ? G.m.inns.length && (I().balls > 1 || G.m.cur > 0) : false) Dir.voice.chat({ p: .55 }); }
-  G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; batCam(true); hud(); radar(true);
+  G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; G.ready = !G.ub; G.rt = 0; if (G.st) G.st.nodT = undefined; batCam(true); hud(); radar(true);
   $('bat').classList.toggle('hid', !G.ub); $('bowl').classList.toggle('hid', G.ub); $('mt').classList.add('hid'); $('ban').classList.remove('go'); $('spd').textContent = '';
   const el = $('hint'); el.classList.add('hid');
   if (G.ub && !store.get(set.auto ? 'hba' : 'hb', 0)) { el.innerHTML = (set.auto ? 'Auto timing is on. Swipe where you want to hit it any time before the ball arrives.' : 'Swipe where you want to hit it, just before the ball arrives. The ring turns green at the right moment.') + '<br><b>Tap to start</b>'; el.classList.remove('hid'); G.hold = true; } else G.hold = false;
@@ -103,13 +103,18 @@ function powerOf(team, idx, t) {
   return (G.m.pw || []).find(x => !x.used && x.team === team && x.pid === p.pid && PW[x.id].t === t) || null;
 }
 const BOLT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L3 14h7l-2 9 12-14h-8z" fill="currentColor"/></svg>';
+// the bowler waits at the top of the mark until you nod
+function nod() { if (G.phase !== 'wait' || G.ready) return; G.ready = true; G.rt = G.t; if (G.st) G.st.nodT = G.st.t; snd.tick(); nodUI(); }
+function nodUI() { $('nod').classList.toggle('hid', !(G.ub && G.phase === 'wait' && !G.ready)); }
 function powerUI() {
+  nodUI();
   const b = $('pw'), w = $('warn'), can = G.avail && !G.avail.used && (G.ub ? ['wait', 'runup', 'flight'].includes(G.phase) && !G.act : G.phase === 'aim');
   b.classList.toggle('hid', !can); if (can) { b.className = (G.armed ? 'on ' : '') + (G.ub ? '' : 'up'); b.innerHTML = `${BOLT}<span>${PW[G.avail.id].n}<small>${G.armed ? 'Armed. Tap to cancel' : G.avail.net ? 'Tap to arm' : 'One use. Tap to arm'}</small></span>`; b.setAttribute('aria-pressed', G.armed); }
   const ap = G.aiPw && ['wait', 'aim', 'runup', 'flight'].includes(G.phase); w.classList.toggle('hid', !ap);
   if (ap) { const q = PW[G.aiPw.id], nm = nk(CK.DB[G.aiPw.pid]); w.innerHTML = `${BOLT}<span><b>${nm}: ${q.n}</b><small>${G.ub ? (G.aiPw.id === 'ghost' ? 'Watch closely. One ball is fake' : 'Defend with good timing to survive') : 'A Perfect release blocks it'}</small></span>`; }
   if (G.phase !== 'after') W.power(G.phase === 'aim' ? 0 : G.aiPw ? 0xff3b1f : G.armed || G.pwB ? 0xffa51f : 0);
 }
+$('nod').addEventListener('click', e => { e.stopPropagation(); snd.init(); nod(); });
 $('pw').addEventListener('click', () => { if (G.act || !G.avail) return; snd.init(); G.armed = !G.armed; G.armed ? snd.zap() : snd.tick(); powerUI(); });
 // the delivery a bowling power produces
 function powerBall(id) {
@@ -319,7 +324,7 @@ const tmp = new V3();
 function ballTo(x, y, z) { W.ball.position.set(x, y, z); }
 function tick(dt) {
   G.t += dt; const ph = G.phase;
-  if (ph === 'wait') { W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.t > 1.05) startRun(); }
+  if (ph === 'wait') { W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.05 && G.t - G.rt > .7) startRun(); }
   else if (ph === 'aim') { W.ball.position.copy(G.bwl.handPos(tmp)); }
   else if (ph === 'runup') {
     const u = G.t - G.run; G.bwl.u = u; G.bwl.at(G.bx, G.z0 + (-9.0 - G.z0) * clamp(G.t / G.run, 0, 1)); W.ball.position.copy(G.bwl.handPos(tmp));
@@ -582,6 +587,6 @@ function frame(now) {
 setMode('drive'); G.aiFld = 'normal'; menu(); setCam([0, 1.75, 9.6], [0, 1.22, 2.6], 31, true); $('ld').remove();
 document.fonts && document.fonts.load('800 40px "Saira Condensed"').then(() => { W._b = ''; W.ads(); purge(); menuA = []; }).catch(() => { });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !['menu', 'idle'].includes(G.phase) && !G.paused && sh.className === 'hid') pause(); });
-window.__g = { Dir, G, step, powerUI, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
+window.__g = { Dir, G, step, powerUI, nod, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();
