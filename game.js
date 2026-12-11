@@ -1,4 +1,4 @@
-const BUILD = { v: 10, name: 'Bradman', date: '11 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 11, name: 'Sobers', date: '11 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -116,6 +116,7 @@ function powerUI() {
   if (ap) { const q = PW[G.aiPw.id], nm = nk(CK.DB[G.aiPw.pid]); w.innerHTML = `${BOLT}<span><b>${nm}: ${q.n}</b><small>${G.ub ? (G.aiPw.id === 'ghost' ? 'Watch closely. One ball is fake' : 'Defend with good timing to survive') : 'A Perfect release blocks it'}</small></span>`; }
   if (G.phase !== 'after') W.power(G.phase === 'aim' ? 0 : G.aiPw ? 0xff3b1f : G.armed || G.pwB ? 0xffa51f : 0);
 }
+$('revY').addEventListener('click', e => { e.stopPropagation(); snd.init(); review(true); }); $('revN').addEventListener('click', e => { e.stopPropagation(); review(false); });
 $('nod').addEventListener('click', e => { e.stopPropagation(); snd.init(); nod(); });
 $('pw').addEventListener('click', () => { if (G.act || !G.avail) return; snd.init(); G.armed = !G.armed; G.armed ? snd.zap() : snd.tick(); powerUI(); });
 // the delivery a bowling power produces
@@ -180,6 +181,7 @@ function startRun() {
   if (G.ub) { const lv = CK.levelBowl(set.bowl), c = G.nets ? { ballsLeft: 60, acc: lv.acc } : { ballsLeft: ballsLeft(), acc: lv.acc }; G.next = G.aiPw ? powerBall(G.aiPw.id) : CK.aiDelivery(G.bo, G.side, c); }
 }
 function release() {
+  G.padChk = undefined; G.lbw = null;
   const rel = { x: G.hx, y: 2.2, z: -8.8 }; G.nb = false;
   if (!G.ub) {
     const d = G.ds[G.del], { c, w } = zone(), m = G.tap, a = m == null ? .4 : Math.abs(m - c), e = Math.max(0, a - w), acc = G.bo.acc; let x = G.tgt.x, z = G.tgt.z;
@@ -266,14 +268,38 @@ function planHit(p0, v, pw) {
   // camera
   const fwd = v.z <= 2; const base = fwd ? [0, 6, 20] : [0, 6.5, -19]; G.cam = { base, cut: G.ub !== fwd, v0: Math.hypot(v.x, v.z) };
 }
+// ---------- LBW: appeal, umpire, review ----------
+function appeal() {
+  const tr = CK.lbwTrack(G.ball, G.side, !!G.act), p = tr.out ? (tr.uc ? .6 : .86) : (tr.close ? .2 : .05); tr.ump = Math.random() < p; G.lbw = tr; finishNoHit(tr.ump ? 'lbw' : 'appeal');
+}
+const revs = () => { const i = I(); return i.rv || (i.rv = { bat: 2, bowl: 2 }); };
+function decide() {
+  const L = G.lbw, out = L.ump, i = I(); L.dec = true; ump.play(out ? 'sigOut' : 'shake', {}); if (!out) W.board('NOT OUT', '#16324f', '#fff');
+  const side = out ? 'bat' : 'bowl', left = revs()[side]; L.side = side; if (!left || G.nets) return;
+  const user = (side === 'bat') === !!G.ub, team = side === 'bat' ? i.bat : i.bowl;
+  if (user) { G.phase = 'review'; G.rvT = 0; G.rvAI = false; const r = $('rev'); r.querySelector('b').textContent = out ? 'Given OUT · LBW' : 'Not out'; r.querySelector('span').textContent = `${left} review${left > 1 ? 's' : ''} left`; $('revN').textContent = out ? 'Walk off' : 'Carry on'; r.classList.remove('hid'); return; }
+  const wrong = L.out !== out, want = Math.random() < (wrong ? (side === 'bat' ? .75 : .6) : (side === 'bat' ? .18 : .1));
+  if (want) { G.phase = 'review'; G.rvT = 0; G.rvAI = true; toast(team + ' review!'); }
+}
+function review(yes) { $('rev').classList.add('hid'); if (G.phase !== 'review') return; if (yes) startDRS(); else G.phase = 'after'; }
+function startDRS() {
+  const L = G.lbw, i = I(); $('rev').classList.add('hid'); revs()[L.side]--; L.rev = true; Dir.voice.say('hang', { pri: 3 });
+  Dir.play([Dir.S.drs(L, G.ball)], () => {
+    const fin = L.uc ? L.ump : L.out; if (L.uc) revs()[L.side]++; const t0 = G.out.at;
+    if (fin !== L.ump) { G.quietPad = true; finishNoHit(fin ? 'lbw' : 'appeal'); G.quietPad = false; if (fin) { G.out.sub = 'Overturned on review'; } else G.out.sub = 'Overturned on review'; }
+    else if (L.uc) G.out.sub = "Umpire's call. Review kept"; else G.out.sub = fin ? 'Review lost. Still out' : 'Review lost. Still not out';
+    G.lbw.dec = true; G.phase = 'after'; G.t = t0; ump.play(fin ? 'sigOut' : 'stand', {});
+  });
+}
 function finishNoHit(kind) {
   const i = ctx(), b = G.ball, bn = nk(CK.TEAMS[i.bowl].players[i.bowler]), chop = G.act && G.act.chop, free = !G.nets && (I().freehit || G.nb); G.phase = 'after'; G.t = 0; G.segs = null; G.kind = kind; W.ring.visible = W.mark.visible = false; const st = i.st; let o; G.runN = 0;
   if (G.nets) { o = { res: null, text: kind === 'wide' ? 'Wide' : kind === 'bowled' || kind === 'lbw' ? 'Bowled!' : 'Missed', sub: '', cls: kind === 'bowled' || kind === 'lbw' ? 'out' : 'sm', at: .1, end: 1.3 }; }
   else if ((kind === 'bowled' || kind === 'lbw') && !free) o = { res: { runs: 0, out: { how: kind, text: kind === 'lbw' ? `lbw b ${bn}` : `b ${bn}`, idx: st } }, text: 'OUT!', sub: `${G.bt.n} ${kind === 'lbw' ? 'lbw ' : chop ? 'chopped on, ' : ''}b ${bn}`, cls: 'out', at: kind === 'lbw' ? 1.0 : .12, end: kind === 'lbw' ? 3 : 2.5 };
+  else if (kind === 'appeal') o = { res: { runs: 0, bat: false }, text: 'Not out', sub: 'Big shout for LBW', cls: 'sm', at: 1.0, end: 2.0 };
   else if (kind === 'wide') o = { res: { runs: 0, wide: true }, text: 'Wide', sub: '', cls: 'sm', at: .55, end: 1.6 };
   else o = { res: { runs: 0, bat: false }, text: free && kind === 'bowled' ? 'Not out' : 'No run', sub: free && kind === 'bowled' ? 'Free hit' : '', cls: 'sm', at: .5, end: 1.25 };
   if (o.res && G.nb && !o.res.wide) { o.res.noball = true; o.text = 'No ball'; o.sub = 'Free hit next'; } if (o.cls === 'out' && G.pwB && G.pwB.id === 'ghost') o.sub = 'Ghost Ball! ' + o.sub; W.ghost.visible = false; G.out = o; powerUI();
-  if (kind === 'bowled') { W.breakStumps(1, 1, 1); snd.stumps(); G.wk.play('celebrate', {}); } if (kind === 'lbw') { snd.pad(); G.bwl.play('celebrate', {}); G.wk.play('celebrate', {}); }
+  if (kind === 'bowled') { W.breakStumps(1, 1, 1); snd.stumps(); G.wk.play('celebrate', {}); } if ((kind === 'lbw' || kind === 'appeal') && !G.quietPad) { snd.pad(); G.bwl.play('appeal', {}); G.wk.play('appeal', {}); } if (kind === 'appeal') G.kind = 'lbw';
 }
 function announce() {
   const o = G.out; o.done = true; Dir.rec.mark('ann'); const i = ctx(), yours = G.ub, big = o.cls === 'six' || o.cls === 'four' || o.cls === 'out';
@@ -291,6 +317,7 @@ function announce() {
 }
 // what the commentators say about it
 function talk(o) {
+  if (G.lbw && G.lbw.dec && o.res && !o.res.out && Dir.voice.line(Math.random() < .6 ? 'tb.h' : 'tb.m', { pri: 2 })) return;
   const say = Dir.voice.say, r = o.res, was = G.lastTalk, now = r.out ? 'w' : r.six ? 's' : r.four ? 'f' : '.'; if (!r.wide && !r.noball) G.lastTalk = now; const twice = was === now;
   if (r.out) { if (twice && Math.random() < .8) return say('hat', { pri: 3 }); const b = I().b[r.out.idx]; return say(G.kind === 'power' ? (G.fall === 'face' ? 'face' : 'toes') : G.pwB && G.pwB.id === 'ghost' && Math.random() < .7 ? 'ghost' : b.r === 0 && Math.random() < .3 ? 'duck' : { caught: 'caught', bowled: 'bowled', lbw: 'lbw', 'run out': 'runout', 'hit wicket': 'face' }[r.out.how] || 'caught', { pri: 3 }); }
   if (G.kind === 'power') return say('face', { pri: 2 });
@@ -339,6 +366,7 @@ const tmp = new V3();
 function ballTo(x, y, z) { W.ball.position.set(x, y, z); }
 function tick(dt) {
   G.t += dt; const ph = G.phase;
+  if (ph === 'review') { G.rvT += dt; if (G.rvAI) { if (G.rvT > 1.3) startDRS(); } else { $('rev').querySelector('u').style.width = Math.max(0, 100 - G.rvT / 8 * 100) + '%'; if (G.rvT > 8) review(false); } return; }
   if (ph === 'wait') { if (G.ub) { const k = sm(clamp(G.t / 3, 0, 1)); setCam([.12 * G.side, F(2.85, 2.6) - k * .1, F(18.2, 17.4) - k * 1.3], [.06 * G.side, F(.5, .9), -2], F(41, 29), false, 2, 3); } W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.05 && G.t - G.rt > .7) startRun(); }
   else if (ph === 'aim') { W.ball.position.copy(G.bwl.handPos(tmp)); }
   else if (ph === 'runup') {
@@ -358,7 +386,7 @@ function tick(dt) {
     if (!contactCheck()) {
       if (G.pwB && G.pwB.id !== 'ghost' && G.tB >= b.timeAt(8.8) && !(G.act && !G.act.done && G.act.hitAt <= G.tB) && (G.ub || !G.pwB.safe)) { powerFall(G.pwB.id); return; }
       const missed = !G.act || (G.act.done && G.act.res.kind === 'miss') || G.act.chop;
-      if (p.z > MISSZ && (missed || p.z > 9.9)) { const h = b.hitsStumps || (G.act && G.act.chop); if (h && !G.fate) G.fate = !(G.act && G.act.chop) && Math.abs(b.target.x * G.side) < .45 && rnd() < .28 ? 'lbw' : 'bowled'; if (!h) { G.fate = null; finishNoHit(CK.isWide(b, G.side) && !(G.act && Math.abs(p.x - G.st.root.position.x) < 1.2) ? 'wide' : 'keeper'); if (G.ub && G.act && !G.act.done) feedback('Too late'); } else if (G.fate === 'lbw') { const f = G.fate; G.fate = null; finishNoHit(f); } else if (p.z > 9.95) { G.fate = null; finishNoHit('bowled'); } }
+      if (p.z > MISSZ && (missed || p.z > 9.9)) { if (G.padChk === undefined) { const free = I() && (I().freehit || G.nb); G.padChk = !G.nets && !free && !G.pwB && !(G.act && G.act.chop) && CK.padHit(b, G.side) && Math.random() < (b.hitsStumps ? .6 : .75); } if (G.padChk) { G.padChk = false; return appeal(); } const h = b.hitsStumps || (G.act && G.act.chop); if (h && !G.fate) G.fate = 'bowled'; if (!h) { G.fate = null; finishNoHit(CK.isWide(b, G.side) && !(G.act && Math.abs(p.x - G.st.root.position.x) < 1.2) ? 'wide' : 'keeper'); if (G.ub && G.act && !G.act.done) feedback('Too late'); } else if (G.fate === 'lbw') { const f = G.fate; G.fate = null; finishNoHit(f); } else if (p.z > 9.95) { G.fate = null; finishNoHit('bowled'); } }
     }
   } else if (G.phase === 'after') after(dt);
   else if (G.phase === 'menu') menuScene(dt);
@@ -369,7 +397,7 @@ function tick(dt) {
 function segAt(t) { let s = G.segs[0]; for (const q of G.segs) if (t >= q.t0) s = q; return s; }
 function after(dt) {
   const t = G.t, o = G.out; if (!G.wk.root.visible) G.wk.root.visible = true;
-  if (!o.done && t >= o.at) announce();
+  if (!o.done && t >= o.at) { if (G.lbw && !G.lbw.dec) return decide(); announce(); }
   if (!G.segs) {                                     // no bat on it
     const b = G.ball; G.tB += dt * G.ts; const p = b.pos(G.tB, tmp); const wz = G.wk.root.position.z;
     if (G.kind === 'power') { const f = G.fall === 'face'; ballTo(W.ball.position.x, f ? Math.max(.06, 1.7 + t * 3 - t * t * 4.9) : Math.max(.06, W.ball.position.y - dt), f ? 8.7 - t * 1.1 : 8.6 - Math.min(1, t) * .7); if (G.hitWkt && t > .42) { G.hitWkt = false; W.breakStumps(1, 1, 1); snd.stumps(); } }
@@ -591,7 +619,7 @@ function step(rdt) {
   W.update(dt);
   { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); }
   // the commentators fill any quiet moment during a match
-  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && (['wait', 'aim', 'scene', 'idle', 'after', 'flight'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (G.gap || .5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; G.gap = .15 + Math.random() * .4; Dir.voice.chat({ tags: chatTags() }); } }
+  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (G.gap || .5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; G.gap = .15 + Math.random() * .4; Dir.voice.chat({ tags: chatTags() }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
   aura.visible = !!G.st && ['wait', 'aim', 'runup', 'flight'].includes(G.phase) && formOf() > 0; if (aura.visible) { aura.position.copy(G.st.root.position); aura.position.y = 1.05; aura.material.opacity = .45 + Math.sin(W.t * 6) * .12; }
   if (!G.paused) { for (const k in pool) if (pool[k].live) pool[k].update(dt); if (ump.root.visible) ump.update(dt); if (G.phase === 'flight' || G.phase === 'after' || (G.phase === 'runup' && G.bwl.u > -.6)) Dir.rec.grab(rdt); }
@@ -617,6 +645,7 @@ async function doUpd(b) {
   if (r.v > BUILD.v) { G.upd = r; b.dataset.ready = 1; b.textContent = `Update to ${r.v} · ${r.name}`; msg.textContent = 'A new version is ready. Your saved match and season stay.'; }
   else { b.textContent = 'Check for updates'; msg.textContent = `You're on the latest version.`; }
 }
-window.__g = { Dir, G, step, powerUI, nod, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
+Dir.tags = () => G.m ? chatTags() : [];
+window.__g = { W, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();

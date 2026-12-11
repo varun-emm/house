@@ -74,6 +74,18 @@ function makeBall(rel, target, kmh, del, spin) {
   ball.hitsStumps = Math.abs(ball.s.x) < .15 && ball.s.y < .745;
   return ball;
 }
+// LBW: where it pitched, where it hit the pad, and where it would have gone. x is measured with the batter's off side positive.
+const PADZ = 8.72, SW = .114;
+const padHit = (ball, side) => { const p = ball.pos(ball.timeAt(PADZ)), x = p.x * side; return p.y < .64 && x > -.5 && x < .26; };
+const lbwTrack = (ball, side, shot) => {
+  const px = ball.target.x * side, ip = ball.pos(ball.timeAt(PADZ)), ix = ip.x * side, s = ball.s, sx = Math.abs(s.x);
+  const pitch = px < -(SW + .02) ? 'Outside leg' : px > SW + .02 ? 'Outside off' : 'In line';
+  let impact = Math.abs(ix) <= SW ? 'In line' : Math.abs(ix) < SW + BALL_R ? "Umpire's call" : 'Outside'; if (impact === 'Outside' && ix > 0 && !shot) impact = 'In line';
+  const wickets = sx <= SW && s.y <= .71 ? 'Hitting' : sx < SW + BALL_R && s.y < .745 ? "Umpire's call" : 'Missing';
+  const out = pitch !== 'Outside leg' && impact !== 'Outside' && wickets !== 'Missing', uc = out && (impact === "Umpire's call" || wickets === "Umpire's call");
+  const close = wickets !== 'Missing' || sx < .3, near = Math.min(Math.abs(sx - SW), Math.abs(Math.abs(ix) - SW));
+  return { pitch, impact, wickets, out, uc, close, near, ip: { x: ip.x, y: ip.y, z: PADZ } };
+};
 const isWide = (ball, side) => { const x = ball.pos(ball.timeAt(CREASE_Z)).x * side; return x > 1.05 || x < -.78 || ball.s.y > 2.35; };
 function lengthName(z, spin) { if (z > 8.1) return 'Yorker'; if (z > (spin ? 6.9 : 5.9)) return 'Full'; if (z > (spin ? 4.6 : 2.4)) return 'Good length'; return z > -.6 || spin ? 'Short' : 'Bouncer'; }
 
@@ -323,6 +335,6 @@ const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) });
 const levelBowl = n => ({ time: lv(n, .36, .5, .7), win: lv(n, 1.5, 1.06, .78), acc: lv(n, .6, 1, 1.3), auto: lv(n, .035, .055, .08) });
-return { DB, ALL, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
+return { padHit, lbwTrack, PADZ, DB, ALL, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;

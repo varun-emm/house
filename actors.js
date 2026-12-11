@@ -39,7 +39,8 @@ function Builder() {
 function bodyGeometry(look, kit, kind) {
   const B = Builder(), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, csk = kit.id === 'CSK';
   const shirt = (x, y, z) => {
-    if (kind === 'ump') return M;
+    if (kind === 'ump' || kind === 'mick') return M;
+    if (kind === 'harriet') return Math.abs(x) < .045 && z > 0 && y > 1.2 ? '#f4f1ea' : M;
     if (y > 1.455) return K;
     const sideP = Math.abs(x) > .15 && y < 1.33;
     if (st === 'side') return sideP ? A : y < 1.06 ? K : M;
@@ -67,7 +68,7 @@ function bodyGeometry(look, kit, kind) {
     const U = s > 0 ? 'lt' : 'rt', F = s > 0 ? 'ls' : 'rs', K2 = s > 0 ? 'lk' : 'rk', x = s * .105;
     B.tube(U, [[.95, .1, .11, s * .095], [.8, .105, .112, x], [.62, .088, .092, x], [.48, .072, .076, x]], 8, (cx, cy, cz) => kind !== 'ump' && cx * s > .17 ? (csk ? A : A) : PT);
     B.tube(F, [[.53, .074, .078, x], [.38, .078, .082, x, -.01], [.2, .062, .066, x], [.08, .058, .062, x]], 8, PT);
-    { const up = kind === 'ump' ? '#25262b' : '#fafafa'; B.tube(K2, [[.11, .052, .07, x, 0], [.085, .06, .11, x, .03], [.055, .066, .14, x, .045], [.03, .068, .152, x, .05], [.022, .07, .155, x, .05], [0, .066, .148, x, .05]], 9, (cx, cy) => cy < .024 ? '#3a3d45' : Math.abs(cy - .05) < .014 && Math.abs(cx - x) > .045 ? (kind === 'ump' ? up : K) : up, { sub: 2 }); }
+    { const up = ['ump', 'mick', 'harriet'].includes(kind) ? '#25262b' : '#fafafa'; B.tube(K2, [[.11, .052, .07, x, 0], [.085, .06, .11, x, .03], [.055, .066, .14, x, .045], [.03, .068, .152, x, .05], [.022, .07, .155, x, .05], [0, .066, .148, x, .05]], 9, (cx, cy) => cy < .024 ? '#3a3d45' : Math.abs(cy - .05) < .014 && Math.abs(cx - x) > .045 ? (up === '#25262b' ? up : K) : up, { sub: 2 }); }
     if (kind === 'bat' || kind === 'keep') { const top = kind === 'bat' ? .66 : .56;
       B.tube(F, [[.07, .085, .1, x, .025], [.25, .098, .108, x, .03], [.46, .104, .112, x, .035], [.56, .106, .115, x, .04], [top, .09, .1, x, .045]], 9, (cx, cy, cz) => cz < -.035 ? null : Math.abs(cy - .51) < .05 ? K : '#f7f7f4', { cap: 2 }); for (const y of [.18, .36, .5]) B.box(F, x, y, -.01, .2, .03, .15, kit.dark || '#444'); }
   }
@@ -81,6 +82,8 @@ function bodyGeometry(look, kit, kind) {
     const hc = kit.dark, hm = kit.main;
     B.tube('head', [[1.6, .132, .138], [1.7, .146, .158], [1.79, .145, .158], [1.87, .115, .13], [1.915, .05, .06]].map(r => [hy(r[0]) - .01, r[1] * 1.04, r[2] * 1.04]), 12, (x, y, z) => y < hy(1.74) && z > .03 ? null : hm, { cap: 2, rot: .5, sub: 2 });
     B.box('head', 0, hy(1.755), .165, .24, .02, .13, hc); for (const y of [1.6, 1.64, 1.68]) B.box('head', 0, hy(y), .172, .2, .009, .012, '#c9ced8'); for (const s of [1, -1]) { B.box('head', s * .1, hy(1.64), .172, .01, .1, .012, '#c9ced8'); B.box('head', s * .128, hy(1.64), .11, .012, .1, .1, hc); }
+  } else if (kind === 'mick') { B.tube('head', [[1.74, .25, .26], [1.752, .245, .255]].map(r => [hy(r[0]), r[1], r[2]]), 14, '#8a6a42'); B.tube('head', [[1.745, .13, .143], [1.82, .125, .136], [1.875, .11, .118], [1.885, .05, .05]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#9c7a4e'); B.tube('head', [[1.752, .134, .146], [1.772, .134, .146]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#3a2a1a');
+  } else if (kind === 'harriet') { B.tube('head', [[1.66, .125, .13, 0, -.02], [1.74, .128, .134, 0, -.012], [1.8, .11, .118], [1.845, .06, .07]].map(r => [hy(r[0]), r[1], r[2]]), 12, (x, y, z) => z > .06 && y < hy(1.78) ? null : hair, { sub: 2 }); B.box('head', 0, hy(1.56), -.075, .22, .26, .07, hair, .9); for (const s of [1, -1]) B.box('head', s * .112, hy(1.6), .0, .035, .2, .1, hair, .85);
   } else if (kind === 'ump') { B.tube('head', [[1.745, .21, .22], [1.755, .2, .21]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#f2efe6'); B.tube('head', [[1.75, .13, .142], [1.83, .118, .13], [1.87, .07, .08]].map(r => [hy(r[0]), r[1], r[2]]), 10, '#f7f4ea'); }
   else if (kind !== 'bowl') { const cc = kit.main; B.tube('head', [[1.725, .13, .143], [1.79, .13, .143], [1.845, .095, .11], [1.865, .03, .03]].map(r => [hy(r[0]), r[1], r[2]]), 10, cc, { sub: 2 }); B.box('head', 0, hy(1.735), .195, .17, .018, .14, K); }
   return B.done();
@@ -236,6 +239,15 @@ const CLIPS = {
   lift(a, t) { const k = sm((t - .5) / .6); a.ht.y = .95 + Math.abs(Math.sin(t * 5)) * .06 * k; a.E('la', -1.0 - 1.95 * k, 0, -.06); a.E('ra', -1.0 - 1.95 * k, 0, .06); a.E('lf', -.5 * (1 - k)); a.E('rf', -.5 * (1 - k)); a.E('head', -.35 * k); a.E('spine', -.06 * k); },
   flip(a, t) { CLIPS.stand(a, t); const k = sm(t / .25) - sm((t - .5) / .3); a.E('ra', -.5 - 1.1 * k, 0, -.05); a.E('rf', -1.0 + .6 * k); a.E('head', -.35 * sm(t / .4)); },
   // short beats between balls
+  sit(a, t) { a.ht.set(0, .56, -.05); a.E('lt', -1.5, 0, .1); a.E('rt', -1.5, 0, -.1); a.E('ls', 1.5); a.E('rs', 1.5); a.E('la', -.75, 0, .12); a.E('ra', -.75, 0, -.12); a.E('lf', -.8); a.E('rf', -.8); a.E('spine', .08); a.E('head', .05, (a.look || 0) * .45, 0); },
+  talk(a, t) { CLIPS.sit(a, t); const w = Math.sin(t * 5.5 + a.ph); a.E('ra', -1.05 + w * .22, .25, -.3 + Math.sin(t * 3.1) * .15); a.E('rf', -1.35 + Math.sin(t * 7) * .25); a.E('head', .02 + Math.sin(t * 4.2) * .05, (a.look || 0) * .45 + Math.sin(t * 1.6) * .12, Math.sin(t * 2.3) * .05); a.E('spine', .05, Math.sin(t * 1.3) * .08, 0); },
+  drink(a, t) { CLIPS.stand(a, t); const k = sm(t / .5); a.E('ra', -1.7 * k, 0, -.35 * k); a.E('rf', -1.95 * k); a.E('head', -.42 * k * (.8 + Math.sin(t * 2.4) * .2)); a.E('la', .05, 0, .55); a.E('lf', -1.1); },
+  watch(a, t) { CLIPS.stand(a, t); const k = sm(t / .4); a.E('la', -.55 * k, 0, -.25 * k); a.E('lf', -1.65 * k); a.E('head', .55 * k, .25 * k, 0); },
+  shake(a, t) { CLIPS.stand(a, t); a.E('head', .05, Math.sin(t * 9) * .35 * Math.max(0, 1 - t / 1.6), 0); a.E('la', .1, 0, .1); a.E('ra', .1, 0, -.1); },
+  appeal(a, t) { a.k = 14; const k = sm(t / .25); a.ht.set(0, .93, 0); a.E('ra', -2.9 * k, 0, -.25); a.E('rf', -.1); a.E('la', -2.2 * k, 0, .55); a.E('lf', -.4); a.E('spine', -.25 * k); a.E('head', -.35 * k); a.E('lt', -.25, 0, .15); a.E('rt', .15); a.E('ls', .3); },
+  hamstring(a, t) { const k = sm(t / .5); a.ht.set(0, .95 - .12 * k, 0); a.E('lt', -.55 * k, 0, .05); a.E('ls', 0); a.E('rt', .25 * k); a.E('rs', .5 * k); a.E('spine', .85 * k + Math.sin(t * 2.4) * .06); a.E('la', -.95 * k, 0, .08); a.E('ra', -.95 * k, 0, -.08); a.E('head', .2 * k); },
+  circles(a, t) { CLIPS.stand(a, t); a.E('ra', -t * 7, 0, -.15); a.E('la', -t * 7 + PI, 0, .15); a.E('head', .05); },
+  gauge(a, t) { CLIPS.stand(a, t); a.E('la', -1.6, 0, -.2); a.E('lf', -1.25); a.E('ra', -1.6, 0, .2); a.E('rf', -1.25); a.E('head', -.05); },
   rub(a, t, dt) { running(a, dt, 1.3, .1); const w = Math.sin(t * 9); a.E('ra', -.15 + w * .18, 0, -.08); a.E('rf', -1.45 + w * .2); a.E('head', .35); },
   glare(a, t) { CLIPS.hipsHands(a, t); a.E('spine', -.05); a.E('head', .05, Math.sin(t * .8) * .06, .12); },
   tap(a, t) { CLIPS.batIdle(a, t); a.E('spine', .3); a.E('head', .55); a.E('ra', -.35, 0, -.15); a.E('rf', -.4); a.batTilt = .5 + Math.abs(Math.sin(t * 6.5)) * .45; },

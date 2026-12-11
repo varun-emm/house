@@ -24,14 +24,14 @@ function makeScenes(A) {
   // Lines are short conversations. Chat can be cut off mid-sentence when something happens on the field.
   const WHO = { m: 'Mick', h: 'Harriet' };
   const voice = (() => {
-    const bags = {}, buf = {}; let curK = 0, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
+    const bags = {}, buf = {}; let curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=10').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=11').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
     // play turns one after another with human-sized gaps
-    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
+    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; curW = t[1]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
       if (!b) { tm = setTimeout(fin, guess); return; } b.then(d => { if (id !== run) return; if (!d) { tm = setTimeout(fin, guess); return; } cur = snd.voice(d); if (!cur) { tm = setTimeout(fin, guess); return; } tm = setTimeout(fin, d.duration * 1000); }); }; next(); };
     // running chat. Two kinds: the long recorded stories (told in parts), and chats put together from small pools
     // (characters, would-you-rather, little debates, callbacks). A chat cut off by the cricket carries on from the cut line.
@@ -72,6 +72,9 @@ function makeScenes(A) {
         let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } l = l.slice(Math.min(st.cur.k || 0, l.length - 1)); let turns = l; pre = 0;
         if (st.cur.cut) { const r = deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
         keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
+      who: () => on ? curW : null,
+      // one line from a pool, e.g. 'tb.h'
+      line(key, o = {}) { if (!set.voice) return false; const p = o.pri === undefined ? 1 : o.pri; if (on && p <= pri) return false; const t = turn(pick(key)); if (!t) return false; start([t], p, 'line'); play([t]); return true; },
       // 'here he comes' as the bowler starts his run, if nobody's mid-sentence
       runIn(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false; const t = turn(pick('ru.' + (Math.random() < .7 ? 'm' : 'h'))); if (!t) return false; pri = 0; cat = 'ru'; play([t]); return true; },
       // a call after an ordinary ball: [opener] + what happened + [a word from the other one]
@@ -176,6 +179,79 @@ function makeScenes(A) {
     // ---- extras
     signal(nb) { let b; return { id: 'b-signal', dur: 2.3, start() { const i = A.ctx(); bare(); ump.at(0, -10.6, 0).play(nb ? 'sigNb' : 'sigWide', {}); ump.root.visible = true; b = put(actor(i.bowl, i.bowler, 'bowl'), 1.9, -8.4, -.9, 'headHands'); }, tick(t) { setCam([.7 - t * .2, 1.55, -5.2], [.5, 1.35, -10], F(46, 36), true); } }; },
   };
+  // ---------- longer scenes between overs ----------
+  const mat = (c, o) => o ? new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }) : new T.MeshLambertMaterial({ color: c });
+  const bottle = () => get('bottle', () => { const g = new T.Group(), b = new T.Mesh(new T.CylinderGeometry(.034, .034, .21, 10), mat(0x36a3f2)); g.add(b); const c = new T.Mesh(new T.CylinderGeometry(.018, .02, .05, 8), mat(0xffffff)); c.position.y = .13; g.add(c); return { g }; });
+  const towel = () => get('towel', () => { const g = new T.Group(); g.add(new T.Mesh(new T.BoxGeometry(.12, .5, .025), mat(0xf4f4f4))); return { g }; });
+  const gaugeR = () => get('gauge', () => { const g = new T.Group(); g.add(new T.Mesh(new T.TorusGeometry(.078, .011, 8, 24), mat(0xd6b04a))); const h = new T.Mesh(new T.BoxGeometry(.016, .09, .012), mat(0xd6b04a)); h.position.y = -.125; g.add(h); return { g }; });
+  const ribbons = () => get('ribbons', () => { const g = new T.Group(), l = [0, 1, 2].map(() => { const r = new T.Mesh(new T.PlaneGeometry(1, 1), mat(0xffd91f, .8)), d = new T.Mesh(new T.CircleGeometry(2.2, 18), mat(0xffd91f, .9)); d.rotation.x = -PI / 2; g.add(r, d); return { r, d }; }); return { g, l }; });
+  const ribbon = (o, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); o.r.position.set((a[0] + b[0]) / 2, .06, (a[1] + b[1]) / 2); o.r.scale.set(1.5, L, 1); o.r.rotation.set(-PI / 2, 0, Math.atan2(-dx, -dz)); o.d.position.set(b[0], .07, b[1]); };
+  // commentary box with Mick and Harriet, high in the stand behind the bowler's end
+  let box = null;
+  const mkBox = () => {
+    if (box) { box.g.visible = true; return box; }
+    const g = new T.Group(), B = (w, h, d, x, y, z, c, o) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c, o)); m.position.set(x, y, z); g.add(m); return m; };
+    B(3.6, .12, 2.6, 0, -.06, 0, 0x3a3f4b); B(3.6, 2.7, .1, 0, 1.35, -1.3, 0x262b37); B(.1, 2.7, 2.6, -1.8, 1.35, 0, 0x2c3140); B(.1, 2.7, 2.6, 1.8, 1.35, 0, 0x2c3140); B(3.6, .12, 2.6, 0, 2.7, 0, 0x1b1f28);
+    B(3.4, .07, .75, 0, .77, .78, 0xe6dfcf); B(3.4, .74, .06, 0, .38, 1.14, 0x24345f);
+    for (const y of [.82, 2.62]) B(3.6, .08, .07, 0, y, 1.26, 0x0e0f14); for (const x of [-1.76, -.6, .6, 1.76]) B(.06, 1.8, .07, x, 1.72, 1.26, 0x0e0f14);
+    const gl = new T.Mesh(new T.PlaneGeometry(3.5, 1.78), mat(0xa8d4ff, .1)); gl.position.set(0, 1.72, 1.26); g.add(gl);
+    for (const x of [-1.05, 1.05]) { B(.46, .3, .04, x, 1.0, .5, 0x111318); B(.42, .26, .01, x, 1.0, .525, 0x2f6fd0); B(.04, .12, .04, x, .86, .5, 0x111318); }
+    for (const [x, c] of [[-.25, 0xd7361a], [.32, 0xf4f4f4]]) { const m = new T.Mesh(new T.CylinderGeometry(.04, .035, .09, 10), mat(c)); m.position.set(x, .855, .95); g.add(m); }
+    for (const x of [-.58, .58]) { B(.02, .26, .02, x * 1.05, .93, .98, 0x222222); const h = new T.Mesh(new T.SphereGeometry(.035, 8, 6), mat(0x222222)); h.position.set(x * 1.05, 1.07, .95); g.add(h); }
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#0a1f4d'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#ffd91f'; x.font = '900 38px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('COMMENTARY', 256, 34);
+    const sg = new T.Mesh(new T.PlaneGeometry(2.4, .3), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv) })); sg.position.set(0, 2.9, 1.3); g.add(sg);
+    const kit = (m, p) => ({ id: 'BOX', main: m, accent: m, trim: m, pants: p, dark: '#202430', style: 'plain' });
+    const mk = (n, k, kt, look, x) => { const a = new Actors.Actor({ n, s: '', num: '', look }, kt, k); a.mirror(false); a.at(x, .35, 0); a.root.position.y = 0; a.sh.forEach(q => q.visible = false); g.add(a.root); a.play('sit', {}); return a; };
+    const m = mk('Mick', 'mick', kit('#c2a878', '#3b4050'), { skin: 1, beard: 1, hair: 1 }, -.62), h = mk('Harriet', 'harriet', kit('#26346a', '#2b2c34'), { skin: 0, beard: 0, hair: 1 }, .62);
+    g.position.set(0, 13.2, -74); scene.add(g); box = { g, m, h }; return box;
+  };
+  const Lx = {
+    booth() { let b; return { id: 'booth', dur: 8, start() { bare(); b = mkBox(); if (!voice.talking()) voice.chat({ tags: Dir.tags ? Dir.tags() : [] }); }, tick(t, dt) {
+      const w = voice.who(); for (const [a, k, s] of [[b.m, 'm', 1], [b.h, 'h', -1]]) { const want = w === k ? 'talk' : 'sit'; if (a.name !== want) a.play(want, {}); a.look = w && w !== k ? s : w === k ? s * .45 * (Math.sin(t * .9) > 0 ? 1 : 0) : 0; a.update(dt); }
+      const P = b.g.position; if (t < 3.6) setCam([P.x + .3 - t * .06, P.y + 1.62, P.z - .95], [P.x - .3, P.y - 6, P.z + 34], F(64, 50), true); else { const u = t - 3.6; setCam([P.x + Math.sin(u * .22) * .5, P.y + 1.3, P.z + 3.0 - u * .08], [P.x, P.y + 1.15, P.z + .35], F(64, 44), true); }
+    }, end() { if (box) box.g.visible = false; } }; },
+    refield() { let c, fs = [], rb, base = 0; return { id: 'refield', dur: 7.2, start() { const i = A.ctx(), tm = CK.TEAMS[i.bowl], cap = tm.cap === i.bowler ? tm.wk : tm.cap; bare(); rb = ribbons(); c = put(actor(i.bowl, cap, cap === tm.wk ? 'keep' : 'field'), 1.4, -1.5, PI / 2, 'point');
+      base = rnd(-2.4, 2.4); fs = XI(i.bowl).filter(k => k !== cap && k !== tm.wk && k !== i.bowler).sort(() => Math.random() - .5).slice(0, 3).map((k, n) => { const a0 = base + rnd(-.6, .6), r0 = rnd(26, 50), a1 = a0 + rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), r1 = rnd(24, 54), P0 = [Math.sin(a0) * r0, Math.cos(a0) * r0], P1 = [Math.sin(a1) * r1, Math.cos(a1) * r1], f = put(actor(i.bowl, k, 'field'), P0[0], P0[1], Math.atan2(P1[0] - P0[0], P1[1] - P0[1]), 'stand'); ribbon(rb.l[n], P0, P1); return { f, P0, P1 }; }); },
+      tick(t) { fs.forEach(({ f, P0, P1 }, n) => { const k = clamp((t - .8 - n * .35) / 4.2, 0, 1); if (k > 0 && k < 1 && f.name !== 'run') { f.play('run', {}); f.speed = 4.5; } if (k >= 1 && f.name === 'run') f.play('stand', {}); f.root.position.x = mix(P0[0], P1[0], k); f.root.position.z = mix(P0[1], P1[1], k); });
+        const tg = fs[Math.min(fs.length - 1, Math.floor(t / 1.7))], cp = c.root.position; if (tg) { const ry = Math.atan2(tg.f.root.position.x - cp.x, tg.f.root.position.z - cp.z); c.root.rotation.y = c.faceY = ry; }
+        if (t < 4.4) { const k = sm(t / 4.4), cx = Math.sin(base) * 38, cz = Math.cos(base) * 38; setCam([mix(cx * .9, cx * .55, k), mix(F(95, 70), 34, k), mix(cz * .9 - 3, cz * .4 - 12, k)], [mix(cx, cx * .7, k), 0, mix(cz, cz * .7, k)], F(48, 40), true); } else { const ry = c.root.rotation.y; setCam([cp.x - Math.sin(ry) * 3.2 + .4, 1.75, cp.z - Math.cos(ry) * 3.2], [cp.x + Math.sin(ry) * 12, 1.2, cp.z + Math.cos(ry) * 12], F(52, 40), true); } } }; },
+    drinks() { let st, ru, bw, bt, tw; const s = Math.random() < .5 ? 1 : -1; return { id: 'drinks', dur: 8.4, start() { const i = A.ctx(), out = [i.st, i.ns]; bare(); const sub = XI(i.bat).filter(k => !out.includes(k)).pop();
+        st = put(actor(i.bat, i.st, 'bat'), -.5, 8.3, Math.atan2(s * 24 + .5, 30 - 8.3), 'point'); ru = put(actor(i.bat, sub, 'bowl'), s * 24, 30, Math.atan2(-.1 - s * 24, 7.7 - 30), 'run'); ru.speed = 6; bw = put(actor(i.bowl, i.bowler, 'bowl'), .7, -1.2, 0, 'glare'); ump.at(0, -10.6, 0).play('watch', {}); ump.root.visible = true; bt = bottle(); tw = towel(); },
+      tick(t) { const k = clamp((t - .9) / 2.9, 0, 1); ru.root.position.x = mix(s * 24, .55, k); ru.root.position.z = mix(30, 8.0, k); if (k >= 1 && ru.name === 'run') { ru.play('stand', {}); ru.root.rotation.y = ru.faceY = -PI / 2; }
+        if (t > 4.0 && st.name !== 'drink') { st.root.rotation.y = st.faceY = PI - .3; st.play('drink', {}); } (t < 4.0 ? ru : st).handPos(bt.g.position); bt.g.rotation.set(t > 4.3 ? -1.9 : 0, 0, 0);
+        const rp = ru.root.position; tw.g.position.set(rp.x + Math.cos(ru.root.rotation.y) * .16, 1.33, rp.z - Math.sin(ru.root.rotation.y) * .16); tw.g.rotation.set(0, ru.root.rotation.y, .1);
+        if (t < 2.1) setCam([.9, 1.55, 6.0], [-.5, 1.45, 8.3], F(44, 34), true); else if (t < 4.0) setCam([rp.x + s * 5, 2.2, rp.z - 6], [rp.x, 1.1, rp.z], F(50, 38), true); else if (t < 6.6) setCam([-1.3, 1.6, 6.6], [-.3, 1.5, 8.2], F(44, 32), true); else setCam([2.2, 1.45, 2.2], [.7, 1.35, -1.2], F(46, 34), true); } }; },
+    stretch() { let a; return { id: 'stretch', dur: 6.6, start() { const i = A.ctx(), l = CK.bowlersOf(i.bowl).filter(k => k !== i.bowler); bare(); a = put(actor(i.bowl, l.length ? CK.pick(l) : i.bowler, 'bowl'), .7, -21, 0, 'hamstring'); },
+      tick(t) { const p = a.root.position; if (t > 2.4 && t < 4.5 && a.name !== 'circles') a.play('circles', {}); if (t >= 4.5 && a.name !== 'run') { a.play('run', {}); a.speed = 3.2; } if (t >= 4.5) p.z = -21 + (t - 4.5) * 2.2;
+        if (t < 2.4) setCam([3.4, 1.1, -18.6], [.7, .8, -21], F(50, 38), true); else if (t < 4.5) setCam([.9, 1.6, -17.8], [.7, 1.4, -21], F(42, 32), true); else setCam([.5, 1.3, p.z + 4.5], [.7, 1.2, p.z], F(48, 36), true); } }; },
+    gauge() { let r; return { id: 'gauge', dur: 4.2, start() { bare(); ump.at(0, -10.6, 0).play('gauge', {}); ump.root.visible = true; r = gaugeR(); W.ball.visible = true; },
+      tick(t) { const p = ump.root.position, rz = p.z + .5; r.g.position.set(p.x, 1.72, rz); W.ball.position.set(p.x, 1.72, rz + Math.sin(t * 1.7) * .16); r.g.rotation.y = .4; setCam([p.x + .95 - t * .05, 1.82, p.z + 1.45], [p.x, 1.66, rz], F(34, 26), true); } }; },
+  };
+  // ---------- DRS: no-ball check, UltraEdge, ball tracking, decision ----------
+  S.drs = (L, ball) => {
+    const objs = [], el = $('drs'); let hid = [], real, proj, pm, im, cv, rows = 0, done = false;
+    const tube = (pts, c, o) => { const g = new T.TubeGeometry(new T.CatmullRomCurve3(pts), pts.length * 2, CK.BALL_R, 8, false), m = new T.Mesh(g, o < 1 ? mat(c, o) : new T.MeshBasicMaterial({ color: c })); m.userData.n = g.index.count; g.setDrawRange(0, 0); scene.add(m); objs.push(m); return m; };
+    const pts = (a, b, n) => Array.from({ length: n + 1 }, (_, k) => { const q = ball.pos(mix(a, b, k / n), {}); return new V3(q.x, Math.max(CK.BALL_R, q.y), q.z); });
+    const grow = (m, k) => m.geometry.setDrawRange(0, Math.floor(clamp(k, 0, 1) * m.userData.n / 6) * 6);
+    const stage = x => { const e = el.querySelector('.stg'); if (e.textContent !== x) e.textContent = x; };
+    const tone = v => /Umpire/.test(v) ? 'a' : /In line|Hitting/.test(v) ? 'r' : 'g';
+    const row = (n, v) => { el.querySelector('.rows').insertAdjacentHTML('beforeend', `<div class="row"><span>${n}</span><em class="${tone(v)}">${v}</em></div>`); };
+    const fin = () => L.uc ? L.ump : L.out;
+    return { id: 'drs', dur: 11.2, start() {
+      const tp = ball.timeAt(CK.PADZ), ts = ball.timeAt(CK.STUMP_Z - .05); real = tube(pts(ball.timeAt(-5), tp, 56), 0xe23b3b, 1); proj = tube(pts(tp, ts, 16), 0xff9466, .55);
+      pm = new T.Mesh(new T.RingGeometry(.05, .1, 20), mat(0xffffff, .95)); pm.rotation.x = -PI / 2; pm.position.set(ball.target.x, .015, ball.target.z); im = new T.Mesh(new T.CircleGeometry(.07, 20), mat(0x55d0ff, .9)); im.position.set(L.ip.x, L.ip.y, L.ip.z - .02); im.rotation.y = PI; for (const o of [pm, im]) { o.visible = false; scene.add(o); objs.push(o); }
+      el.innerHTML = '<div class="hd">DRS · LBW review</div><div class="stg"></div><canvas width="320" height="70" style="display:none"></canvas><div class="rows"></div><div class="big"></div>'; el.className = ''; cv = el.querySelector('canvas'); W.screen({ big: 'DECISION PENDING' }); stage('Checking for a no-ball');
+    }, tick(t) {
+      if (t < 2.2) { setCam([3.6 - t * .2, .6, -9.6], [0, .2, -9.75], F(30, 22), true); if (t > 1.2) stage('Front foot behind the line. Fair ball'); }
+      else if (t < 4.4) { stage('UltraEdge: any bat on it?'); cv.style.display = 'block'; const x = cv.getContext('2d'), u = (t - 2.2) / 2.2; x.clearRect(0, 0, 320, 70); x.strokeStyle = '#33e08a'; x.lineWidth = 2; x.beginPath(); for (let k = 0; k < 320 * Math.min(1, u * 1.1); k += 3) { const y = 35 + (Math.random() - .5) * 5 + (Math.abs(k - 210) < 10 ? Math.sin(k) * 9 : 0); k ? x.lineTo(k, y) : x.moveTo(k, y); } x.stroke(); x.fillStyle = '#ffd91f'; x.fillRect(206, 4, 2, 62); if (t > 3.6) stage('Pad first. No bat involved'); setCam([1.5, .75, 6.9], [-.25, .45, 8.7], F(36, 26), true); }
+      else { if (!hid.length) { cv.style.display = 'none'; for (const k in pool) if (pool[k].root.visible) { hid.push(pool[k]); pool[k].root.visible = false; } hid.push(ump); ump.root.visible = false; W.ball.visible = false; stage('Ball tracking'); }
+        const u = t - 4.4; grow(real, u / 1.7); grow(proj, (u - 2.0) / 1.2); pm.visible = u > .95; im.visible = u > 1.7;
+        if (u > 1.1 && rows < 1) { rows = 1; row('Pitching', L.pitch); } if (u > 2.1 && rows < 2) { rows = 2; row('Impact', L.impact); } if (u > 3.5 && rows < 3) { rows = 3; row('Wickets', L.wickets); }
+        if (u < 3.1) setCam([0, 5.2, -7.5], [0, 0, 7.6], F(30, 22), true); else { const mx = (L.ip.x + ball.s.x) / 2, my = clamp((L.ip.y + ball.s.y) / 2, .3, 1.3); setCam([mx + 2.3, my + .55, 12.5], [mx, my, 9.5], F(40, 30), true); }
+        if (t > 9.4 && !done) { done = true; const f = fin(); stage(''); el.querySelector('.big').innerHTML = `<span style="color:${f ? '#ff5a3c' : '#4fe08f'}">${f ? 'OUT' : 'NOT OUT'}</span><small>${L.uc ? "Umpire's call" : f !== L.ump ? 'Decision overturned' : 'Original decision stands'}</small>`; W.screen({ big: f ? 'OUT' : 'NOT OUT' }); W.cheer = Math.max(W.cheer, .9); } }
+    }, end() { objs.forEach(o => { scene.remove(o); o.geometry.dispose(); o.material.dispose(); }); hid.forEach(a => a.root.visible = true); el.className = 'hid'; el.innerHTML = ''; } };
+  };
+
   const bags = {}, beat = (g, ks) => { if (!bags[g] || !bags[g].length) bags[g] = ks.slice().sort(() => Math.random() - .5); return bags[g].pop(); };
 
   // ---------- director ----------
@@ -193,7 +269,7 @@ function makeScenes(A) {
     // second camera for the giant screen
     pre() { if (!Dir.feed || !rt || G.paused) return; W.screens.forEach(s => s.visible = false); R.setRenderTarget(rt); R.render(scene, cam2); R.setRenderTarget(null); W.screens.forEach(s => s.visible = true); },
     newTeams() { if (fans) { fans.forEach(a => a.dispose()); fans = null; } },
-    S, Bt,
+    S, Bt, Lx,
     // choose what to show after a ball
     after(o, ev) {
       if (set.scenes === 'off' || G.nets || !o) return []; const L = [], out = o.res && o.res.out, pick = opts => { const c = opts.filter(x => x !== Dir.lastKind), k = CK.pick(c.length ? c : opts); Dir.lastKind = k; return k; };
@@ -210,6 +286,7 @@ function makeScenes(A) {
         if (out) { if (Math.random() < .55) b = Bt[beat('w', r.out.how === 'run out' ? ['plane', 'throwup', 'knee'] : ['plane', 'knee', 'throwup', 'sky'])](); if (b && b.id !== 'b-sky') L.unshift(b); else if (b) L.push(b); }
         else if (!L.length) { b = r.wide || r.noball ? Bt.signal(!!r.noball) : o.cls === 'six' ? Bt[beat('6', ['fetch', 'dugout', 'sign', 'admire'])]() : o.cls === 'four' ? Bt[beat('4', ['rope', 'fetch', 'dugout', 'sign', 'admire'])]() : r.runs > 0 ? Bt[beat('r', ['mid', 'throwin', 'dive', 'field', 'walkback'])]() : Bt[beat('d', ['rub', 'glare', 'tap', 'lob', 'pat'])](); if (b) L.push(b); } }
       if (ev.match) { L.length = Math.min(L.length, 1); L.push(S.trophy(G.m.done.w || G.m.you)); if (!G.m.done.w) L.pop(); }
+      else if (ev.over && !ev.innings && Math.random() < (set.scenes === 'every' ? .7 : .25)) { const dew = CK.env && CK.env.dew; L.push(Lx[beat('long', dew ? ['booth', 'drinks', 'refield', 'stretch', 'drinks', 'gauge', 'booth'] : ['booth', 'refield', 'stretch', 'drinks', 'gauge', 'booth'])]()); }
       else if (ev.over && !ev.innings && !L.length && Math.random() < .55) { const opts = ['drone', 'wave', 'ad', 'ad']; if (Dir.dogs < 1) opts.push('dog', 'dog'); const k = pick(opts); if (k === 'dog') Dir.dogs++; L.push(S[k]()); }
       return L;
     }
