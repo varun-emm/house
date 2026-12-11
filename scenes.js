@@ -26,31 +26,57 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let curK = 0, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=6').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=7').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
     // play turns one after another with human-sized gaps
     const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
       if (!b) { tm = setTimeout(fin, guess); return; } b.then(d => { if (id !== run) return; if (!d) { tm = setTimeout(fin, guess); return; } cur = snd.voice(d); if (!cur) { tm = setTimeout(fin, guess); return; } tm = setTimeout(fin, d.duration * 1000); }); }; next(); };
-    // running chat: threads (past matches, weather, family...) told in parts, saved between matches
-    const KEY = 'fiveovers.talk', S = VOICE._S || []; let st = null; try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+    // running chat. Two kinds: the long recorded stories (told in parts), and chats put together from small pools
+    // (characters, would-you-rather, little debates, callbacks). A chat cut off by the cricket carries on from the cut line.
+    const KEY = 'fiveovers.talk', S = VOICE._S || [], K = VOICE._K || {}; let st = null; try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
     const order = () => S.map((_, i) => i).sort(() => Math.random() - .5);
-    if (!st || !Array.isArray(st.o) || st.o.length !== S.length) st = { o: order(), i: 0, p: 0, back: false };
+    if (!st || !Array.isArray(st.o) || st.o.length !== S.length) st = { o: order(), i: 0, p: 0 };
+    st.used = st.used || {}; st.seen = st.seen || [];
     const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } };
-    const part = () => { const t = S[st.o[st.i]]; return t && t[st.p]; };
-    const cutAt = () => { st.back = true; st.k = Math.max(0, curK - pre); keep(); };
-    const advance = () => { st.back = false; st.k = 0; st.p++; const t = S[st.o[st.i]]; if (!t || st.p >= t.length) { st.p = 0; st.i++; if (st.i >= st.o.length) { const last = st.o[st.o.length - 1]; st.o = order(); if (st.o[0] === last) st.o.reverse(); st.i = 0; } } keep(); };
+    const R = (a) => a[Math.floor(Math.random() * a.length)], other = w => w === 'm' ? 'h' : 'm';
+    // pick from a pool without repeating until the pool is used up (remembered between matches)
+    const pick = k => { const l = K[k]; if (!l || !l.length) return null; let u = st.used[k] || []; if (u.length >= l.length) u = u.slice(-1); const free = l.map((_, n) => n).filter(n => !u.includes(n)), n = R(free.length ? free : l.map((_, n) => n)); u.push(n); st.used[k] = u; return [k, n]; };
+    const turn = r => r && K[r[0]] && K[r[0]][r[1]];
+    const compose = () => {
+      const q = [], add = r => { if (r) q.push(r); }, x = Math.random(), known = st.seen.filter(c => K['cb.' + c]);
+      if (x < .34 || (x < .48 && !known.length)) { // a character story
+        const cs = Object.keys(K).filter(k => k.startsWith('i.')).map(k => k.slice(2)), c = R(cs.filter(c => c !== st.last) .length ? cs.filter(c => c !== st.last) : cs), tel = K['i.' + c][0][1], lis = other(tel); st.last = c; if (!st.seen.includes(c)) st.seen.push(c);
+        add(pick('i.' + c)); add(pick('nu.' + lis)); add(pick('f.' + tel)); add(pick('re.' + lis)); if (Math.random() < .6) add(pick('top.' + tel)); if (Math.random() < .2) add(pick('cl.' + R(['m', 'h'])));
+      } else if (x < .48) { const c = R(known), own = K['cb.' + c][0][1] === 'm' ? 'h' : 'm'; add(pick('cb.' + c)); add(pick('ca.' + own)); if (Math.random() < .5) add(pick('re.' + other(own)));
+      } else if (x < .66) { const a = Math.random() < .65 ? 'h' : 'm', b = other(a); add(pick('w.' + a)); add(pick('wa.' + b)); if (Math.random() < .75) add(pick('wv.' + a));
+      } else { const a = Math.random() < .5 ? 'm' : 'h', b = other(a); add(pick('d.' + a)); add(pick('dr.' + b)); if (Math.random() < .6) add(pick('dc.' + a)); }
+      if (q.length && Math.random() < .25) { const r = pick('br.' + turn(q[0])[1]); if (r) q.unshift(r); }
+      return q;
+    };
+    const cutAt = () => { if (st.cur) { st.cur.k = Math.max(0, curK - pre); st.cur.cut = 1; keep(); } };
+    const finish = () => { const c = st.cur; st.cur = null; if (c && c.s) { st.p++; const t = S[st.o[st.i]]; if (!t || st.p >= t.length) { st.p = 0; st.i++; if (st.i >= st.o.length) { const last = st.o[st.o.length - 1]; st.o = order(); if (st.o[0] === last) st.o.reverse(); st.i = 0; } } } keep(); };
+    const lines = c => c.s ? (S[st.o[st.i]] || [])[st.p] || [] : c.q.map(turn).filter(Boolean);
+    const BALL = { dot: 'tq', beat: 'tb', one: 'tr', two: 'tr', three: 'tr' };
+    const start = (turns, p, c) => { const wasChat = on && cat === 'chat'; if (wasChat) cutAt(); stop(); pri = p; cat = c; return wasChat; };
     return {
       stop: () => { if (on && cat === 'chat') cutAt(); stop(); cap(null); }, talking: () => on, cat: () => on ? cat : '',
       // carry on the chat if nobody is talking
-      chat(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false; let l = part(); if (!l) return false; l = l.slice(Math.min(st.k || 0, l.length - 1)); let turns = l; pre = 0; if (st.back) { const r = deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } }
-        pri = 0; cat = 'chat'; play(turns, advance); const n = S[st.o[st.i]] && S[st.o[st.i]][st.p + 1]; if (n) load(n[0]); return true; },
+      chat(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false;
+        if (!st.cur) st.cur = Math.random() < .28 && S.length ? { s: 1, k: 0 } : { q: compose(), k: 0 };
+        let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } l = l.slice(Math.min(st.cur.k || 0, l.length - 1)); let turns = l; pre = 0;
+        if (st.cur.cut) { const r = deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
+        keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
+      // a call after an ordinary ball: [opener] + what happened + [a word from the other one]
+      ball(kind, o = {}) { if (!set.voice || (o.p !== undefined && Math.random() > o.p)) return false; if (on && pri >= 1) return false;
+        const a = Math.random() < .7 ? 'm' : 'h', b = other(a), q = []; if (Math.random() < .25) q.push(pick('op.' + a)); q.push(pick(kind + '.' + a)); if (o.press && Math.random() < .7) q.push(pick('tp.' + b)); else if (Math.random() < .45) q.push(pick(BALL[kind] + '.' + b));
+        const turns = q.map(turn).filter(Boolean); if (!turns.length) return false; start(turns, 1, 'ball'); play(turns); keep(); return true; },
       warm: cs => cs.forEach(c => { const l = deal(c); if (l && set.voice) l.forEach(load); }),
       say(c, o = {}) {
         if (!set.voice || (o.p !== undefined && Math.random() > o.p)) return false; const p = o.pri === undefined ? 1 : o.pri; if (on && p <= pri) return false; const l = deal(c); if (!l) return false; bags[c].pop(); bags[c + '#'] = l;
-        const wasChat = on && cat === 'chat'; if (wasChat) cutAt(); const cut = wasChat && p >= 2 && Math.random() < .6; let turns = l; if (cut) { const h = deal('hang'); if (h) { bags.hang.pop(); turns = [...h, ...l]; } }
-        stop(); pri = p; cat = c; play(turns); const n = deal(c); if (n) load(n[0]); return true;
+        const cut = on && cat === 'chat' && p >= 2 && Math.random() < .6; let turns = l; if (cut) { const h = deal('hang'); if (h) { bags.hang.pop(); turns = [...h, ...l]; } }
+        start(turns, p, c); play(turns); const n = deal(c); if (n) load(n[0]); return true;
       }
     };
   })();
