@@ -1,4 +1,4 @@
-const BUILD = { v: 18, name: 'Lillee', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 19, name: 'Gavaskar', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -26,7 +26,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=18').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=19').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -35,7 +35,7 @@ const snd = (() => {
     crowd(v) { if (!crowd) return; const n = performance.now(), k = (n < hushT ? .12 : 1) * (n < duckT ? .55 : 1) * (G.paused ? .08 : 1), on = set.sound && !frame.plain ? 1 : 0, t = ac.currentTime, tc = n < hushT ? .05 : .25;
       if (CB) { crowd.gain.setTargetAtTime(0, t, .3); const x = Math.min(1.4, v); beds.bed.gain.setTargetAtTime(on * k * (.5 + .25 * Math.min(1, x)), t, tc); beds.hype.gain.setTargetAtTime(on * k * Math.max(0, x - .25) * .55, t, tc); beds.rain.gain.setTargetAtTime(on * (G.paused ? .1 : 1) * (W.L && W.L.rain ? .55 : 0), t, .6); this.music(); return; }
       crowd.gain.setTargetAtTime(on * (.028 + Math.min(1.5, v) * .16) * k, t, tc); },
-    ooh() { shot('ooh', .8); }, ready: () => !!CB,
+    ooh() { shot('ooh', .8); }, ready: () => !!CB, song: () => MU.src ? [MU.last, +MU.g.gain.value.toFixed(2)] : null,
     // menu songs (SONGS in crowd.js): shuffle in the menu only, fade out once a match starts
     music() { if (!ac || typeof SONGS === 'undefined' || !SONGS.length) return; const want = set.sound && frame.plain ? .55 : 0;
       if (!MU.g) { MU.g = ac.createGain(); MU.g.gain.value = 0; MU.g.connect(master); }
