@@ -335,9 +335,10 @@ const overs = b => `${Math.floor(b / 6)}.${b % 6}`;
 const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n - 5) / 5;
 // HARD scales the AI against you (2 = twice as tough as the original tuning). Ball speed only rises a quarter,
 // because doubling it would leave no time to react. raw = true skips HARD (two-player matches).
-const HARD = 2;
-const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) / HARD });
-const levelBowl = (n, raw) => { const h = raw ? 1 : HARD; return { time: lv(n, .36, .5, .7) * (raw ? 1 : 1.25), win: lv(n, 1.5, 1.06, .78) / h, acc: lv(n, .6, 1, 1.3) * h, auto: lv(n, .035, .055, .08) * h }; };
+// sliders 1-5 play as originally tuned; from 6 the extra toughness ramps up to HARD at 10
+const HARD = 2, hard = n => n <= 5 ? 1 : 1 + (HARD - 1) * (n - 5) / 5;
+const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) / hard(n) });
+const levelBowl = (n, raw) => { const h = raw ? 1 : hard(n); return { time: lv(n, .36, .5, .7) * (raw ? 1 : 1 + .25 * (hard(n) - 1)), win: lv(n, 1.5, 1.06, .78) / h, acc: lv(n, .6, 1, 1.3) * h, auto: lv(n, .035, .055, .08) * h }; };
 return { padHit, lbwTrack, PADZ, DB, ALL, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;
