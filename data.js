@@ -199,4 +199,196 @@ for (const t of IDS) {
   });
   if (T.first.length > 11) T.first = T.first.filter(p => p !== 'jaydevunadkat').slice(0, 11);
 }
-if (typeof module !== 'undefined') module.exports = { PL, TEAMDATA, IDS };
+
+// National sides: the squads each country named for the 2026 T20 World Cup. A line "Name|=|flags|bats at|role" reuses that
+// player's IPL ratings and look; every rating is made up for the game.
+const NRAW = {
+IND: `Abhishek Sharma|=|x|1
+Sanju Samson|=|x|1|W
+Ishan Kishan|=|x|3|K
+Suryakumar Yadav|=|xc|4
+Tilak Varma|=|x|5
+Hardik Pandya|=|x|6
+Shivam Dube|=|x|7
+Axar Patel|=|x|8
+Arshdeep Singh|=|x|10
+Jasprit Bumrah|=|x|11
+Varun Chakravarthy|=|x|11
+Rinku Singh|=||6
+Harshit Rana|=||9
+Kuldeep Yadav|=||10
+Washington Sundar|=||8`,
+AUS: `Travis Head|=|x|1
+Mitchell Marsh|=|xc|1
+Josh Inglis|=|x|3|W
+Cameron Green|=|x|4
+Glenn Maxwell|MAXWELL|32|A|x|R|.74|1.08|o86R.66|010|5|
+Marcus Stoinis|=|x|6
+Tim David|=|x|7
+Xavier Bartlett|=|x|9
+Nathan Ellis|ELLIS||P|x|R|.25|.7|f137R.8|010|9|
+Adam Zampa|ZAMPA|88|S|x|R|.2|.6|l90R.84|010|10|
+Matthew Kuhnemann|KUHNEMANN||S|x|L|.2|.6|s88L.78|010|11|
+Cooper Connolly|=||6
+Ben Dwarshuis|DWARSHUIS||P||L|.4|.85|f136L.72|010|9|
+Matthew Renshaw|RENSHAW||B||L|.7|.85||000|4|
+Steve Smith|SMITH|49|B||R|.78|.84|l80R.4|000|3|`,
+ENG: `Phil Salt|=|x|1
+Jos Buttler|=|x|1|W
+Jacob Bethell|=|x|3
+Harry Brook|BROOK|88|B|xc|R|.85|1.05||000|4|
+Tom Banton|BANTON||B|x|R|.74|1.0||000|5|
+Will Jacks|=|x|6
+Sam Curran|=|x|7
+Jamie Overton|=|x|8
+Liam Dawson|DAWSON||A|x|L|.5|.8|s88L.8|010|9|
+Adil Rashid|RASHID|95|S|x|R|.32|.7|l86R.84|110|10|
+Jofra Archer|=|x|11
+Ben Duckett|DUCKETT||B||L|.76|.95||000|3|
+Rehan Ahmed|REHAN||S||R|.42|.78|l84R.68|200|9|
+Josh Tongue|TONGUE||P||R|.15|.6|f140R.72|000|11|
+Luke Wood|WOOD||P||L|.25|.75|f141L.7|010|11|`,
+SA: `Quinton de Kock|=|x|1|W
+Aiden Markram|=|xc|1
+Ryan Rickelton|=|x|3|K
+Dewald Brevis|=|x|4
+Tristan Stubbs|=|x|5
+David Miller|=|x|6
+Marco Jansen|=|x|7
+Corbin Bosch|=|x|8
+Kagiso Rabada|=|x|9
+Keshav Maharaj|MAHARAJ||S|x|R|.3|.65|s86L.84|210|10|
+Anrich Nortje|=|x|11
+George Linde|LINDE||A||L|.55|.88|s89L.76|010|8|
+Kwena Maphaka|=||11
+Lungi Ngidi|=||11
+Jason Smith|J SMITH||B||R|.66|1.0||000|6|`,
+NZ: `Finn Allen|=|x|1
+Tim Seifert|=|x|1|W
+Rachin Ravindra|=|x|3
+Mark Chapman|CHAPMAN||B|x|L|.74|.98|s80L.45|100|4|
+Glenn Phillips|=|x|5
+Daryl Mitchell|D MITCHELL||B|x|R|.78|1.0|f122R.5|010|6|
+Mitchell Santner|=|xc|7
+Matt Henry|=|x|9
+Ish Sodhi|SODHI||S|x|R|.25|.65|l86R.78|310|10|
+Lockie Ferguson|=|x|11
+Jacob Duffy|=|x|11
+Devon Conway|CONWAY||K||L|.8|.88||000|3|
+Kyle Jamieson|JAMIESON||P||R|.42|.9|f142R.74|010|9|
+James Neesham|NEESHAM||A||L|.6|1.02|f132R.6|010|7|
+Cole McConchie|McCONCHIE||A||R|.55|.85|o84R.68|000|8|`,
+PAK: `Sahibzada Farhan|FARHAN||B|x|R|.78|1.0||210|1|
+Saim Ayub|SAIM||A|x|L|.72|.98|o84R.6|200|1|
+Babar Azam|BABAR|56|B|x|R|.84|.84||210|3|
+Fakhar Zaman|FAKHAR|39|B|x|L|.74|1.04||210|4|
+Salman Agha|AGHA||A|xc|R|.68|.86|o84R.66|210|5|
+Usman Khan|USMAN KHAN||W|x|R|.68|.98||210|6|
+Shadab Khan|SHADAB|7|A|x|R|.6|.95|l88R.76|210|7|
+Mohammad Nawaz|NAWAZ||A|x|L|.55|.9|s86L.78|210|8|
+Shaheen Afridi|SHAHEEN|10|P|x|L|.3|.85|f143L.84|210|9|
+Abrar Ahmed|ABRAR||S|x|R|.12|.55|l86R.8|210|10|
+Naseem Shah|NASEEM||P|x|R|.3|.85|f145R.78|200|11|
+Faheem Ashraf|FAHEEM||A||L|.5|.95|f132R.66|210|8|
+Khawaja Nafay|NAFAY||B||R|.66|.98||210|5|
+Salman Mirza|MIRZA||P||L|.18|.6|f138L.72|210|11|
+Usman Tariq|TARIQ||S||R|.1|.5|o88R.78|210|11|`,
+SL: `Pathum Nissanka|=|x|1
+Kusal Mendis|K MENDIS||W|x|R|.8|.98||200|1|
+Kusal Perera|K PERERA||K|x|L|.72|1.02||300|3|
+Kamindu Mendis|KAMINDU||A|x|L|.72|.9|o82R.6|200|4|
+Charith Asalanka|ASALANKA||B|x|L|.74|.98|o82R.55|210|5|
+Dasun Shanaka|SHANAKA|7|A|xc|R|.62|1.08|f128R.6|210|6|
+Dunith Wellalage|WELLALAGE||A|x|L|.5|.82|s86L.78|200|7|
+Dushan Hemantha|HEMANTHA||S|x|R|.4|.8|l84R.7|200|8|
+Maheesh Theekshana|THEEKSHANA||S|x|R|.25|.65|o88R.84|200|9|
+Dushmantha Chameera|CHAMEERA||P|x|R|.25|.75|f144R.74|310|10|
+Matheesha Pathirana|=|x|11
+Eshan Malinga|=||11
+Kamil Mishara|MISHARA||B||L|.66|.94||200|2|
+Janith Liyanage|LIYANAGE||A||R|.6|.92|f124R.55|210|6|
+Pavan Rathnayake|RATHNAYAKE||B||R|.62|.9||200|5|`,
+WI: `Brandon King|KING||B|x|R|.76|1.0||510|1|
+Shai Hope|HOPE|4|W|xc|R|.8|.92||510|2|
+Shimron Hetmyer|=|x|3
+Rovman Powell|=|x|4
+Sherfane Rutherford|=|x|5
+Roston Chase|CHASE||A|x|R|.58|.88|o84R.72|510|6|
+Jason Holder|=|x|7
+Romario Shepherd|=|x|8
+Akeal Hosein|=|x|9
+Gudakesh Motie|MOTIE||S|x|L|.3|.8|s86L.78|510|10|
+Shamar Joseph|S JOSEPH||P|x|R|.18|.75|f148R.72|510|11|
+Johnson Charles|CHARLES||K||R|.7|1.02||510|1|
+Matthew Forde|FORDE||P||R|.38|.9|f138R.7|510|9|
+Quentin Sampson|SAMPSON||B||R|.6|1.0||510|5|
+Jayden Seales|SEALES||P||R|.15|.6|f140R.74|510|11|`,
+AFG: `Rahmanullah Gurbaz|GURBAZ||W|x|R|.8|1.04||210|1|
+Ibrahim Zadran|ZADRAN||B|x|R|.76|.88||210|1|
+Sediqullah Atal|ATAL||B|x|L|.72|.96||210|3|
+Darwish Rasooli|RASOOLI||B|x|R|.64|.94||210|4|
+Azmatullah Omarzai|=|x|5
+Mohammad Nabi|NABI|7|A|x|R|.62|1.02|o84R.78|212|6|
+Gulbadin Naib|NAIB||A|x|R|.55|1.0|f130R.6|210|7|
+Rashid Khan|=|xc|8
+Mujeeb Ur Rahman|MUJEEB||S|x|R|.15|.6|o86R.82|200|9|
+Noor Ahmad|=|x|10
+Fazalhaq Farooqi|FAROOQI||P|x|L|.12|.55|f138L.78|210|11|
+Abdullah Ahmadzai|AHMADZAI||P||R|.12|.55|f136R.68|210|11|
+Mohammad Ishaq|ISHAQ||K||R|.6|.92||210|5|
+Shahidullah Kamal|SHAHIDULLAH||A||L|.58|.95|s84L.6|210|6|
+Zia Ur Rahman Sharifi|SHARIFI||P||R|.2|.65|f136R.68|210|10|`,
+BAN: `Tanzid Hasan|TANZID||B|x|L|.7|.98||310|1|
+Parvez Hossain Emon|EMON||B|x|L|.66|1.0||310|1|
+Litton Das|LITTON||W|xc|R|.76|.94||310|3|
+Towhid Hridoy|HRIDOY||B|x|R|.7|.92||310|4|
+Saif Hassan|SAIF||B|x|R|.64|.88|o80R.5|310|5|
+Shamim Hossain|SHAMIM||A|x|L|.6|1.0|o80R.5|310|6|
+Mahedi Hasan|MAHEDI||A|x|R|.5|.85|o86R.78|310|7|
+Rishad Hossain|RISHAD||S|x|R|.35|.95|l86R.74|310|8|
+Taskin Ahmed|TASKIN||P|x|R|.2|.7|f142R.76|310|9|
+Mustafizur Rahman|MUSTAFIZUR|90|P|x|L|.12|.55|f134L.84|310|10|
+Tanzim Hasan Sakib|TANZIM||P|x|R|.25|.75|f138R.7|310|11|
+Nurul Hasan|NURUL||K||R|.6|.98||310|6|
+Nasum Ahmed|NASUM||S||L|.25|.7|s86L.78|310|10|
+Mohammad Saifuddin|SAIFUDDIN||A||L|.45|.88|f132R.66|310|8|
+Shoriful Islam|SHORIFUL||P||L|.15|.6|f138L.72|310|11|`
+};
+// national kits: colours from each country's flag or cricket tradition, designs my own
+const NKITS = {
+IND: { name: 'India', short: 'India', main: '#1f5bd6', dark: '#0c2f7a', ink: '#ffffff', accent: '#ff8a1f', trim: '#ff8a1f', pants: '#1a4fc0', style: 'side', fan: '#2a66e0' },
+AUS: { name: 'Australia', short: 'Australia', main: '#f4c21a', dark: '#0d5c3a', ink: '#0b3a22', accent: '#0d5c3a', trim: '#0d5c3a', pants: '#0d5c3a', style: 'sash', fan: '#ffd02a' },
+ENG: { name: 'England', short: 'England', main: '#d8262e', dark: '#7d1016', ink: '#ffffff', accent: '#1b2a5e', trim: '#1b2a5e', pants: '#1b2a5e', style: 'stripe', fan: '#e2353c' },
+SA: { name: 'South Africa', short: 'South Africa', main: '#0f7a4a', dark: '#064a2c', ink: '#ffd23a', accent: '#ffd23a', trim: '#ffd23a', pants: '#0d6a40', style: 'half', fan: '#14955a' },
+NZ: { name: 'New Zealand', short: 'New Zealand', main: '#1c1c22', dark: '#050507', ink: '#ffffff', accent: '#8fd3c8', trim: '#8fd3c8', pants: '#1c1c22', style: 'hoop', fan: '#2a2a30' },
+PAK: { name: 'Pakistan', short: 'Pakistan', main: '#0a6a34', dark: '#043d1d', ink: '#ffffff', accent: '#c6f59a', trim: '#c6f59a', pants: '#085c2c', style: 'side', fan: '#11914a' },
+SL: { name: 'Sri Lanka', short: 'Sri Lanka', main: '#1d3f9a', dark: '#0f2560', ink: '#ffd23a', accent: '#ffd23a', trim: '#ffd23a', pants: '#1d3f9a', style: 'stripe', fan: '#2a4fb5' },
+WI: { name: 'West Indies', short: 'West Indies', main: '#7a1428', dark: '#4a0b18', ink: '#ffd23a', accent: '#ffd23a', trim: '#ffd23a', pants: '#6a1022', style: 'sash', fan: '#8f1a30' },
+AFG: { name: 'Afghanistan', short: 'Afghanistan', main: '#1a52b8', dark: '#0c2c6e', ink: '#ffffff', accent: '#e23a3a', trim: '#3fb950', pants: '#1a52b8', style: 'half', fan: '#2160cc' },
+BAN: { name: 'Bangladesh', short: 'Bangladesh', main: '#0d6a4a', dark: '#063f2b', ink: '#ffffff', accent: '#e2332f', trim: '#e2332f', pants: '#0d6a4a', style: 'hoop', fan: '#11805a' }
+};
+const NIDS = Object.keys(NKITS), byName = {};
+for (const pid in PL) byName[PL[pid].n] = PL[pid];
+for (const t of NIDS) {
+  const T = TEAMDATA[t] = { id: t, nat: 1, ...NKITS[t], squad: [], players: [], wk: 0, cap: 0, first: [] };
+  NRAW[t].split('\n').forEach(l => {
+    const f = l.trim().split('|'), n = f[0], pid = t.toLowerCase() + '_' + n.toLowerCase().replace(/[^a-z]/g, '');
+    let P;
+    if (f[1] === '=') { const src = byName[n]; if (!src) throw new Error('No IPL player ' + n); P = { ...src, look: { ...src.look }, pid, team: t, os: false, un: false, pos: +f[3] || src.pos, role: f[4] || src.role }; if (src.bowl) P.bowl = { ...src.bowl }; P.ro = { W: 'Keeper', K: 'Keeper', B: 'Batter', A: 'All-rounder', P: 'Pace', S: 'Spin' }[P.role]; if (f[2].includes('c')) T.capP = pid; if (f[2].includes('x')) T.first.push(pid); }
+    else {
+      const [, sh, num, role, fl, hand, bat, pow, bw, look, pos, pw] = f, m = /^([folsw])(\d+)([RL])([\d.]+)$/.exec(bw);
+      P = { pid, n, s: sh, num, role, team: t, os: false, un: false, hand, bat: +bat, pow: +pow, pos: +pos, pw: pw || null, soft: false, look: { skin: +look[0], beard: +look[1], hair: look[2] === '1' ? 1 : 0, grey: look[2] === '2' ? 1 : 0 }, ro: { W: 'Keeper', K: 'Keeper', B: 'Batter', A: 'All-rounder', P: 'Pace', S: 'Spin' }[role] };
+      if (m) P.bowl = { k: { f: 'fast', o: 'off', l: 'leg', s: 'sla', w: 'lws' }[m[1]], kmh: +m[2], hand: m[3], acc: +m[4] };
+      if (fl.includes('c')) T.capP = pid; if (fl.includes('x')) T.first.push(pid);
+    }
+    PL[pid] = P; T.squad.push(pid);
+  });
+}
+// ratings out of 100: batting from technique and power, bowling from control and (for quicks) pace, overall weighted by role
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+for (const pid in PL) { const P = PL[pid], b = P.bowl;
+  P.batR = Math.round(cl(30 + P.bat * 62 + (P.pow - .85) * 25, 5, 99));
+  P.bowlR = b ? Math.round(cl(28 + b.acc * 68 + (b.k === 'fast' ? (b.kmh - 136) * .5 : 2), 5, 99)) : 0;
+  const main = { B: P.batR, W: P.batR, K: P.batR, P: P.bowlR, S: P.bowlR, A: Math.max(P.batR, P.bowlR) }[P.role], other = { B: P.bowlR, W: P.bowlR, K: P.bowlR, P: P.batR, S: P.batR, A: Math.min(P.batR, P.bowlR) }[P.role];
+  P.ovr = Math.round(cl(main + Math.max(0, other - 50) * (P.role === 'A' ? .15 : .08) + (P.role === 'W' ? 2 : 0), 20, 99)); }
+if (typeof module !== 'undefined') module.exports = { PL, TEAMDATA, IDS, NIDS };

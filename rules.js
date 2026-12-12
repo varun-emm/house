@@ -7,8 +7,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------- squads ----------
-const data = typeof TEAMDATA !== 'undefined' ? { TEAMDATA, PL, IDS } : require('./data.js');
-const TEAMS = data.TEAMDATA, DB = data.PL, ALL = data.IDS;
+const data = typeof TEAMDATA !== 'undefined' ? { TEAMDATA, PL, IDS, NIDS } : require('./data.js');
+const TEAMS = data.TEAMDATA, DB = data.PL, ALL = data.IDS, NAT = data.NIDS || [], poolOf = t => NAT.includes(t) ? NAT : ALL;
 // put eleven players (by id) on the field for a team, in batting order
 function setXI(t, ids) {
   const T = TEAMS[t], ps = ids.map(x => DB[x]).slice().sort((a, b) => a.pos - b.pos || b.bat - a.bat); T.players = ps;
@@ -339,6 +339,6 @@ const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n
 const HARD = 2, hard = n => n <= 5 ? 1 : 1 + (HARD - 1) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) / hard(n) });
 const levelBowl = (n, raw) => { const h = raw ? 1 : hard(n); return { time: lv(n, .36, .5, .7) * (raw ? 1 : 1 + .25 * (hard(n) - 1)), win: lv(n, 1.5, 1.06, .78) / h, acc: lv(n, .6, 1, 1.3) * h, auto: lv(n, .035, .055, .08) * h }; };
-return { padHit, lbwTrack, PADZ, DB, ALL, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
+return { padHit, lbwTrack, PADZ, DB, ALL, NAT, poolOf, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;
