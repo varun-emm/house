@@ -71,7 +71,46 @@ k+=vec3(.75,.8,1.)*fl*(.4+.6*smoothstep(0.,.5,h));gl_FragColor=vec4(k,1.);}` }))
   w.ads = () => { if (w._b === 'ads') return; w._b = 'ads'; const x = ledC.getContext('2d'), W1 = LW / BR.length; x.textBaseline = 'middle'; x.textAlign = 'left'; BR.forEach(([n, l, bg, c1, c2, logo], i) => { const X = i * W1; x.fillStyle = bg; x.fillRect(X, 0, W1 + 1, LH); x.save(); x.translate(X + 52, 33); logo(x); x.restore(); x.fillStyle = c1; x.font = `800 56px ${FN}`; x.fillText(n, X + 96, 37); const o = X + 112 + x.measureText(n).width; x.fillStyle = c2; let fs = 30; x.font = `600 ${fs}px ${FN}`; while (fs > 12 && x.measureText(l).width > X + W1 - 24 - o) x.font = `600 ${--fs}px ${FN}`; x.fillText(l, o, 37); }); ledT.needsUpdate = true; if (w.ribbon) w.ribbon.material.map.needsUpdate = true; };
   w.ads();
   const led = new T.Mesh(new T.CylinderGeometry(67, 67, 1.7, 72, 1, true), new T.MeshBasicMaterial({ map: ledT, side: T.BackSide })); led.position.y = .95; scene.add(led);
-  const ribT = ledT.clone(); ribT.repeat.set(-3, 1); ribT.needsUpdate = true; const rib = new T.Mesh(new T.CylinderGeometry(93.4, 93.4, 3.5, 72, 1, true), new T.MeshBasicMaterial({ map: ribT, side: T.BackSide })); rib.position.y = 14.4; scene.add(rib);
+
+  // fans' homemade banners on the stand ribbon: marker pens, brush paint, kids' handwriting and stickers
+  const FW = 4096, FH = 146, fanC = document.createElement('canvas'); fanC.width = FW; fanC.height = FH; const fanT = new T.CanvasTexture(fanC); fanT.colorSpace = T.SRGBColorSpace; fanT.wrapS = T.RepeatWrapping; fanT.repeat.set(-6, 1); fanT.anisotropy = 4;
+  const HW = [['VC Marker', 'hw1.woff2', 400, 1], ['VC Brush', 'hw2.woff2', 400, 1.18], ['VC Gochi', 'hw3.woff2', 400, 1.1], ['VC Kalam', 'hw4.woff2', 700, 1]];
+  HW.forEach(([n, f, wt]) => { try { new FontFace(n, `url(${f})`, { weight: String(wt) }).load().then(x => { document.fonts.add(x); w.fans(); }).catch(() => { }); } catch (e) { } });
+  const STK = {
+    heart(x, s) { x.beginPath(); x.moveTo(0, s * .35); x.bezierCurveTo(-s * .9, -s * .2, -s * .45, -s * .85, 0, -s * .35); x.bezierCurveTo(s * .45, -s * .85, s * .9, -s * .2, 0, s * .35); x.closePath(); return ['#ff3d5a']; },
+    smile(x, s) { x.beginPath(); x.arc(0, 0, s * .5, 0, 7); return ['#ffd23a', y => { y.fillStyle = '#2a1a00'; y.beginPath(); y.arc(-s * .17, -s * .1, s * .06, 0, 7); y.arc(s * .17, -s * .1, s * .06, 0, 7); y.fill(); y.lineWidth = s * .06; y.strokeStyle = '#2a1a00'; y.beginPath(); y.arc(0, s * .02, s * .25, .3, Math.PI - .3); y.stroke(); }]; },
+    ball(x, s) { x.beginPath(); x.arc(0, 0, s * .45, 0, 7); return ['#d4202f', y => { y.strokeStyle = '#fff3e0'; y.lineWidth = s * .05; for (const o of [-.08, .08]) { y.beginPath(); y.arc(s * (o * 9), 0, s * .42, Math.PI * .62, Math.PI * 1.38); y.stroke(); } }]; },
+    bat(x, s) { x.beginPath(); x.roundRect(-s * .14, -s * .2, s * .28, s * .7, s * .08); x.rect(-s * .05, -s * .52, s * .1, s * .34); return ['#e8c07a']; },
+    flame(x, s) { x.beginPath(); x.moveTo(0, -s * .55); x.quadraticCurveTo(s * .5, -s * .1, s * .3, s * .3); x.quadraticCurveTo(0, s * .55, -s * .3, s * .3); x.quadraticCurveTo(-s * .45, -s * .05, -s * .1, -s * .2); x.quadraticCurveTo(-s * .05, -s * .4, 0, -s * .55); return ['#ff7a1a', y => { y.fillStyle = '#ffd23a'; y.beginPath(); y.ellipse(0, s * .22, s * .14, s * .2, 0, 0, 7); y.fill(); }]; },
+    six(x, s) { x.beginPath(); x.arc(0, 0, s * .48, 0, 7); return ['#4a52ff', y => { y.fillStyle = '#fff'; y.font = `400 ${s * .7}px "VC Marker",sans-serif`; y.textAlign = 'center'; y.textBaseline = 'middle'; y.fillText('6', 0, s * .04); }]; },
+    crown(x, s) { x.beginPath(); x.moveTo(-s * .45, s * .3); x.lineTo(-s * .45, -s * .25); x.lineTo(-s * .2, 0); x.lineTo(0, -s * .38); x.lineTo(s * .2, 0); x.lineTo(s * .45, -s * .25); x.lineTo(s * .45, s * .3); x.closePath(); return ['#ffc83d']; },
+    shades(x, s) { x.beginPath(); x.ellipse(-s * .24, 0, s * .2, s * .15, 0, 0, 7); x.ellipse(s * .24, 0, s * .2, s * .15, 0, 0, 7); x.rect(-s * .1, -s * .05, s * .2, s * .05); return ['#15151c'] ; },
+    bolt(x, s) { x.beginPath(); x.moveTo(s * .1, -s * .55); x.lineTo(-s * .3, s * .08); x.lineTo(-s * .02, s * .08); x.lineTo(-s * .14, s * .55); x.lineTo(s * .32, -s * .1); x.lineTo(s * .04, -s * .1); x.closePath(); return ['#c8ff2e']; }
+  };
+  const sticker = (x, k, cx, cy, s, rot) => { x.save(); x.translate(cx, cy); x.rotate(rot); const [fill, extra] = STK[k](x, s); x.shadowColor = '#0006'; x.shadowBlur = 4; x.shadowOffsetY = 2; x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.lineWidth = s * .16; x.stroke(); x.shadowColor = 'transparent'; x.fillStyle = fill; x.fill(); extra && extra(x); x.restore(); };
+  let fanTeams = null;
+  w.fans = (a, b) => {
+    if (a) fanTeams = [a, b]; const x = fanC.getContext('2d'); let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, pk = l => l[Math.floor(r() * l.length)];
+    const TA = fanTeams && CK.TEAMS[fanTeams[0]], TB = fanTeams && CK.TEAMS[fanTeams[1]];
+    const lines = [TA ? `GO ${TA.short.toUpperCase()}!` : 'GO GO GO!', 'SIXER PLEASE!!', "Mummy I'm on TV", TB ? `${TB.id} ARMY` : 'BLUE ARMY', 'Hit it to the MOON', 'Bunked office for this', 'YORKER KING', 'Catch = free dosa', TA ? `${TA.id} till I die` : 'Till I die', 'WE WANT 6!', 'Duck? NOT TODAY', 'Is it lunch yet?', 'Super Over pls', 'Hi Amma!!', 'Ball. Bat. Biryani.', 'BOWL HIM!'];
+    const papers = ['#fffdf3', '#ffe14d', '#ff9ad5', '#b9ecff', '#d4ff8a', '#ffffff', '#ffc78a'], inks = ['#16141c', '#e2262e', '#1f4fd6', '#6b2bd6', '#0a7a3a', '#16141c'];
+    x.fillStyle = '#121a36'; x.fillRect(0, 0, FW, FH); let X = 18, i = 0, kinds = Object.keys(STK);
+    while (X < FW - 120) {
+      const txt = lines[i++ % lines.length], [fn, , wt, sc] = HW[Math.floor(r() * HW.length)], team = r() < .25 && TA ? (r() < .5 ? TA : TB) : null, bg = team ? team.main : pk(papers), ink = team ? team.ink : pk(inks.filter(c => c !== bg));
+      const fs = Math.round((58 + r() * 16) * sc); x.font = `${wt} ${fs}px "${fn}",cursive`; const tw = x.measureText(txt).width, bw = Math.min(tw + 60, FW - X - 12); if (bw < tw * .6) break;
+      const rot = (r() - .5) * .05, cx = X + bw / 2; x.save(); x.translate(cx, FH / 2); x.rotate(rot);
+      x.fillStyle = '#0005'; x.fillRect(-bw / 2 + 4, -FH * .41 + 5, bw, FH * .82); x.fillStyle = bg; x.fillRect(-bw / 2, -FH * .41, bw, FH * .82);
+      if (r() < .5) { x.fillStyle = '#ffffffaa'; x.fillRect(-bw / 2 + 8, -FH * .41 - 6, 46, 16); x.fillRect(bw / 2 - 54, -FH * .41 - 6, 46, 16); }
+      x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 0, 6, bw - 24);
+      if (r() < .45) { x.strokeStyle = ink; x.lineWidth = 4; x.beginPath(); const u = Math.min(tw, bw - 40) / 2; x.moveTo(-u, FH * .27); for (let k = -u; k <= u; k += 12) x.lineTo(k, FH * .27 + Math.sin(k * .15) * 3); x.stroke(); }
+      x.restore();
+      const n = 1 + Math.floor(r() * 2.4); for (let k = 0; k < n; k++) sticker(x, pk(kinds), X + (k ? bw - 16 - r() * 30 : 10 + r() * 30), 22 + r() * (FH - 44), 34 + r() * 18, (r() - .5) * .8);
+      X += bw + 20 + r() * 24;
+    }
+    fanT.needsUpdate = true;
+  };
+  w.fans();
+  const rib = new T.Mesh(new T.CylinderGeometry(93.4, 93.4, 3.5, 72, 1, true), new T.MeshBasicMaterial({ map: fanT, side: T.BackSide })); rib.position.y = 14.4; scene.add(rib);
   w.ribbon = rib; w.flick = 0; w.cracks = [];
   // stands
   const lathe = (pts, col) => { const m = new T.Mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 60), new T.MeshLambertMaterial({ color: col, side: T.DoubleSide, flatShading: true })); scene.add(m); return m; };
@@ -85,7 +124,7 @@ k+=vec3(.75,.8,1.)*fl*(.4+.6*smoothstep(0.,.5,h));gl_FragColor=vec4(k,1.);}` }))
     tier(72.8, 2.4, 93.5, 11.8, 13, 1.35); tier(93, 19.6, 111.5, 30.7, 11, 1.5);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('col', new T.Float32BufferAttribute(col, 3)); g.setAttribute('skn', new T.Float32BufferAttribute(skin, 3)); g.setAttribute('sd', new T.Float32BufferAttribute(sd, 1));
     const roll = sd.map(() => [Math.random(), Math.random()]);
-    w.setCrowd = (home, aw) => { const cols = { [home]: C(CK.TEAMS[home].fan), [aw]: C(CK.TEAMS[aw].fan) }, A = g.attributes.col; roll.forEach(([p, l], i) => { const c = cols[p < sec[i] ? aw : home], k = .72 + .28 * l; A.setXYZ(i, c.r * k, c.g * k, c.b * k); }); A.needsUpdate = true; };
+    w.setCrowd = (home, aw) => { w.fans(home, aw); const cols = { [home]: C(CK.TEAMS[home].fan), [aw]: C(CK.TEAMS[aw].fan) }, A = g.attributes.col; roll.forEach(([p, l], i) => { const c = cols[p < sec[i] ? aw : home], k = .72 + .28 * l; A.setXYZ(i, c.r * k, c.g * k, c.b * k); }); A.needsUpdate = true; };
     w.setCrowd('CSK', 'MI');
     w.crowdMat = new T.ShaderMaterial({ uniforms: { t: { value: 0 }, ch: { value: 0 }, sc: { value: 900 }, wv: { value: 0 }, wk: { value: 0 }, ph: { value: 0 }, dim: { value: 1 }, tn: { value: new T.Color(1, 1, 1) } },
       vertexShader: 'attribute vec3 col;attribute vec3 skn;attribute float sd;varying vec3 vc;varying vec3 vs;varying float up;varying float vp;uniform float t;uniform float ch;uniform float sc;uniform float wv;uniform float wk;uniform float ph;void main(){vc=col;vs=skn;vec3 p=position;float w=abs(sin(t*(5.+sd*4.)+sd*40.));up=ch*w;float da=abs(mod(atan(position.x,position.z)-wv+9.42478,6.28319)-3.14159);float wu=wk*smoothstep(.42,.0,da);up=max(up,wu);p.y+=max(ch*w*.8,wu*1.1)+sin(t*1.5+sd*30.)*.04;vp=ph*step(.35,sd)*(.65+.35*sin(t*2.5+sd*60.));vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=1.75*sc/max(1.,-m.z);}',
@@ -160,7 +199,7 @@ k+=vec3(.75,.8,1.)*fl*(.4+.6*smoothstep(0.,.5,h));gl_FragColor=vec4(k,1.);}` }))
   w.update = dt => {
     w.t += dt; w.cheer = Math.max(w.idle || .05, w.cheer - dt * .32); w.crowdMat.uniforms.t.value = w.t; w.crowdMat.uniforms.ch.value = w.cheer; w.mood += (w.moodT - w.mood) * Math.min(1, dt * 3); { const u = w.crowdMat.uniforms, m = w.mood; u.dim.value = m; u.ph.value += (w.phones - u.ph.value) * Math.min(1, dt * 4); u.wk.value += ((w.wave === null ? 0 : 1) - u.wk.value) * Math.min(1, dt * 6); if (w.wave !== null) u.wv.value = w.wave; const L = w.L, gm = .25 + .75 * m; ground.material.color.setRGB(L.gr[0] * gm, L.gr[1] * gm, L.gr[2] * gm); pitch.material.color.setRGB(L.gr[0] * gm, L.gr[1] * gm, L.gr[2] * gm); u.dim.value = m * L.crowd; hemi.intensity = w.hemiI * (.32 + .68 * m) + w.flash * 2.2; }
     skyU.t.value = w.t; skyU.fl.value = w.flash; w.flash = Math.max(0, w.flash - dt * 3.2);
-    if (w.L.rain) { bolt -= dt; if (bolt < 0) { bolt = 7 + Math.random() * 16; w.flash = .9; setTimeout(() => { w.flash = Math.max(w.flash, .6); }, 140); } const cp = w.camPos; if (cp) w.rain.position.set(cp.x, 0, cp.z); w.rain.position.y = -((w.t * 26) % 40) + 20; } ledT.offset.x -= dt * .03 * (1 + w.cheer * 2); ribT.offset.x += dt * .012; if (w.flick > 0) { w.flick -= dt; rib.visible = w.flick <= 0 || Math.sin(w.t * 60) > -.2; } if (w.starG.visible) w.starG.children.forEach((m, i) => { const a = w.t * 4.5 + i * 1.047; m.position.set(Math.cos(a) * .36, .12 + Math.sin(a * 2) * .06, Math.sin(a) * .36); m.rotation.y = a * 2; });
+    if (w.L.rain) { bolt -= dt; if (bolt < 0) { bolt = 7 + Math.random() * 16; w.flash = .9; setTimeout(() => { w.flash = Math.max(w.flash, .6); }, 140); } const cp = w.camPos; if (cp) w.rain.position.set(cp.x, 0, cp.z); w.rain.position.y = -((w.t * 26) % 40) + 20; } ledT.offset.x -= dt * .03 * (1 + w.cheer * 2); if (w.flick > 0) { w.flick -= dt; rib.visible = w.flick <= 0 || Math.sin(w.t * 60) > -.2; } if (w.starG.visible) w.starG.children.forEach((m, i) => { const a = w.t * 4.5 + i * 1.047; m.position.set(Math.cos(a) * .36, .12 + Math.sin(a * 2) * .06, Math.sin(a) * .36); m.rotation.y = a * 2; });
     for (const s of w.stumps) if (s.v) s.parts.forEach((p, i) => { const v = s.v[i]; if (v.still) return; v.y -= 9.8 * dt; p.position.x += v.x * dt; p.position.y += v.y * dt; p.position.z += v.z * dt; p.rotation.x += v.rx * dt; p.rotation.z += v.rz * dt; if (p.position.y < .04) { p.position.y = .04; v.y *= -.3; v.x *= .5; v.z *= .5; v.rx *= .4; v.rz *= .4; } });
     const b = w.ball.position; w.ballShadow.position.set(b.x, .03, b.z); const k = .22 + Math.min(1.2, b.y * .09); w.ballShadow.scale.set(k, k, 1); w.ballShadow.material.opacity = Math.max(.15, .8 - b.y * .06); w.ballShadow.visible = w.ball.visible;
     if (w.trailOn && w.ball.visible) { const step = last.distanceTo(b); if (step > .02) { w.tp.unshift(b.clone()); last.copy(b); if (w.tp.length > TN) w.tp.pop(); } } else if (w.tp.length) w.tp.pop();
