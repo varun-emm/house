@@ -1,4 +1,4 @@
-const BUILD = { v: 28, name: 'Lara', date: '13 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 29, name: 'Warne', date: '13 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -39,7 +39,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=28').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=29').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -354,10 +354,28 @@ function announce() {
   if (!G.nets) { store.set('save', G.m); if (G.m.done && G.m.season) Lg.record(G.m); }
 }
 // what the commentators say about it
+// one commentator calls what's coming this over; the payoff (or the teasing) comes once it's settled
+function predOver() {
+  const p = G.pred; if (p) { G.pred = null; if (p.inn === G.m.cur) G.predQ = p.t === 'dot' && p.r <= 5 ? ['py.' + p.w] : ['pn.' + (p.w === 'm' ? 'h' : 'm'), ...(Math.random() < .5 ? ['pe.' + p.w] : [])]; }
+  if (!set.voice || G.nets || !G.m || G.m.done || Math.random() > .3 || ballsLeft() < 6) return;
+  const t = Math.random() < .4 ? 'wk' : Math.random() < .67 ? 'bd' : 'dot', w = Math.random() < .5 ? 'm' : 'h';
+  if (Dir.voice.line('pr.' + t + '.' + w, { pri: .5 })) G.pred = { t, w, r: 0, inn: G.m.cur };
+}
+function predCheck(r) { const p = G.pred; if (!p || p.inn !== G.m.cur) return; p.r += (r.runs || 0) + (r.wide || r.noball ? 1 : 0); if ((p.t === 'wk' && r.out) || (p.t === 'bd' && (r.four || r.six))) { G.pred = null; G.predQ = ['py.' + p.w]; } else if (p.t === 'dot' && (r.four || r.six)) { G.pred = null; G.predQ = ['pn.' + (p.w === 'm' ? 'h' : 'm')]; } }
+// lower-third card as a batter walks off: how out, runs, balls, boundaries, strike rate
+function showOut(idx) {
+  const i = I(), b = i.b[idx], p = CK.TEAMS[i.bat].players[idx], tm = CK.TEAMS[i.bat], el = $('woc'); if (!b || !p || !el) return; clearTimeout(showOut.t);
+  el.innerHTML = `<div class="wt" style="background:${tm.main};color:${tm.ink}">${BADGE[i.bat]}<b>${p.n}</b></div><div class="wb"><em>${b.out || 'out'}</em><div class="ws"><span><b>${b.r}</b><small>(${b.b})</small></span><span>4s <b>${b.f}</b></span><span>6s <b>${b.s}</b></span><span>SR <b>${b.b ? (b.r / b.b * 100).toFixed(1) : '0.0'}</b></span></div></div>`;
+  showOut.t = setTimeout(() => { el.className = 'on'; showOut.t = setTimeout(() => el.className = '', 5200); }, 1100);
+}
 function talk(o) {
   if (G.lbw && G.lbw.dec && o.res && !o.res.out && Dir.voice.line(Math.random() < .6 ? 'tb.h' : 'tb.m', { pri: 2 })) return;
   const say = Dir.voice.say, r = o.res, was = G.lastTalk, now = r.out ? 'w' : r.six ? 's' : r.four ? 'f' : '.'; if (!r.wide && !r.noball) G.lastTalk = now; const twice = was === now;
-  if (r.out) { if (twice && Math.random() < .8) return say('hat', { pri: 3 }); const b = I().b[r.out.idx]; return say(G.kind === 'power' ? (G.fall === 'face' ? 'face' : 'toes') : G.pwB && G.pwB.id === 'ghost' && Math.random() < .7 ? 'ghost' : b.r === 0 && Math.random() < .3 ? 'duck' : { caught: 'caught', bowled: 'bowled', lbw: 'lbw', 'run out': 'runout', 'hit wicket': 'face' }[r.out.how] || 'caught', { pri: 3 }); }
+  if (r.out) showOut(r.out.idx);
+  // a hat-trick needs the same bowler's wickets on consecutive deliveries (run-outs don't count)
+  { const ii = I(), hs = G.m.hs || (G.m.hs = {}), bk = G.m.cur + ':' + ii.bowler; if (!r.wide && !r.noball) hs[bk] = r.out && r.out.how !== 'run out' ? (hs[bk] || 0) + 1 : 0; if (r.out) { const n = hs[bk] || 0; if (n === 2 && Math.random() < .85) return say('hat', { pri: 3 }); if (n === 3) return say('hat3', { pri: 3 }); if (n >= 4) return say('hatx', { pri: 3 }); } }
+  predCheck(r);
+  if (r.out) { const b = I().b[r.out.idx]; return say(G.kind === 'power' ? (G.fall === 'face' ? 'face' : 'toes') : G.pwB && G.pwB.id === 'ghost' && Math.random() < .7 ? 'ghost' : b.r === 0 && Math.random() < .3 ? 'duck' : { caught: 'caught', bowled: 'bowled', lbw: 'lbw', 'run out': 'runout', 'hit wicket': 'face' }[r.out.how] || 'caught', { pri: 3 }); }
   if (G.kind === 'power') return say('face', { pri: 2 });
   if (G.pwDone && (r.four || r.six)) return say({ heli: 'sky', moon: 'sky', stand: 'smash' }[G.pwDone] || (r.six ? 'six' : 'four'), { pri: 3 });
   if (o.fifty) return say('fifty', { pri: 3 }); if (o.hot && Math.random() < .5) return say('hot', { pri: 2 });
@@ -373,7 +391,9 @@ function talk(o) {
 function chatTags() {
   const i = I(), t = ['crowd', 'pitch', 'field']; if (!i) return t; const o = i.over || [], r = o.reduce((s, x) => s + (x === 'wd' || x === 'nb' ? 1 : +x || 0), 0), w = o.filter(x => x === 'W').length;
   if (i.balls < 6) t.push('start'); if (ballsLeft() <= 6) t.push('death'); if (G.m.cur === 1) { t.push('chase'); if (CK.env && CK.env.dew) t.push('dew'); }
-  if (o.length >= 3) t.push(r >= o.length * 1.8 ? 'bat' : w || r <= o.length * .7 ? 'bowl' : 'even'); else t.push('even'); return t;
+  if (o.length >= 3) t.push(r >= o.length * 1.8 ? 'bat' : w || r <= o.length * .7 ? 'bowl' : 'even'); else t.push('even');
+  const tot = G.m.overs * 6, bl = ballsLeft(), nd = need(); t.push(i.balls < tot * .3 ? 'pp' : bl > Math.max(6, tot * .25) ? 'mid' : 'dth'); if (nd != null && bl > 0 && nd / bl > 1.6) t.push('hard'); if (i.wk >= 3 && i.runs < i.balls * 1.15) t.push('col');
+  const bo = i.bowler >= 0 && CK.TEAMS[i.bowl].players[i.bowler]; if (bo && bo.bowl && bo.bowl.k !== 'fast') t.push('spin'); return t;
 }
 function overTalk() {
   const i = I(), say = Dir.voice.say; if (ballsLeft() === 6) return say('last', { pri: 3 });
@@ -390,7 +410,7 @@ function nextBall() {
   Dir.play(Dir.after(o, ev), () => { if (ev.match) return showResult(); if (ev.innings) return showBreak(); if (ev.over) { overTalk(); return newOver(); } prep(); });
 }
 function newOver() {
-  const i = I(), op = CK.bowlerOptions(G.m); $('hud').classList.add('hid');
+  const i = I(), op = CK.bowlerOptions(G.m); $('hud').classList.add('hid'); predOver();
   if (i.bowl === G.m.you) return PV.co && (PV.solo || coOver()) !== coMe() ? pvWaitBowler() : pickBowler(op);
   if (PV.on && !(PV.co && PV.host)) return pvWaitBowler();
   // AI captain: save the best bowlers for the end, attack early wickets
@@ -683,7 +703,7 @@ function step(rdt) {
   W.update(dt);
   { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); snd.music(); }
   // the commentators fill any quiet moment during a match
-  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight', 'remote'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; Dir.voice.chat({ tags: chatTags() }); } }
+  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight', 'remote'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if (G.predQ && G.predQ.length && (G.quiet = (G.quiet || 0) + rdt) > .35) { G.quiet = 0; Dir.voice.line(G.predQ.shift(), { pri: .6 }); } else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; Dir.voice.chat({ tags: chatTags() }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
   aura.visible = !!G.st && ['wait', 'aim', 'runup', 'flight'].includes(G.phase) && formOf() > 0; if (aura.visible) { aura.position.copy(G.st.root.position); aura.position.y = 1.05; aura.material.opacity = .45 + Math.sin(W.t * 6) * .12; }
   if (!G.paused) { for (const k in pool) if (pool[k].live) pool[k].update(dt); if (ump.root.visible && G.phase !== 'remote') ump.update(dt); if (G.phase === 'flight' || G.phase === 'after' || G.phase === 'remote' || (G.phase === 'runup' && G.bwl.u > -.6)) Dir.rec.grab(rdt); if (PV.on && PV.str && (PV.co ? ['wait', 'aim', 'runup', 'flight', 'after', 'review'] : ['flight', 'after', 'review']).includes(G.phase)) pvSend(rdt); }
@@ -861,6 +881,6 @@ function pvResult() {
 Net.on('msg', pvMsg); Net.on('close', pvGone);
 { const jq = new URLSearchParams(location.search).get('join'); if (jq) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]join=[^&]*/, '').replace(/^&/, '?')); setTimeout(() => pvJoin(jq), 400); } }
 Dir.tags = () => G.m ? chatTags() : [];
-window.__g = { snd, W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
+window.__g = { showOut, snd, W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();

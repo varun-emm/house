@@ -24,15 +24,15 @@ function makeScenes(A) {
   // Lines are short conversations. Chat can be cut off mid-sentence when something happens on the field.
   const WHO = { m: 'Mick', h: 'Harriet' };
   const voice = (() => {
-    const bags = {}, buf = {}; let last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
+    const bags = {}, buf = {}; let base = 0, lastSit = '', lastSitT = 0, last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null; let lt0 = 0, ldur = 1;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=28').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=29').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || set.subs === false || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
     // play turns one after another with human-sized gaps
-    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; last = cat; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; curW = t[1]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
-      if (!b) { tm = setTimeout(fin, guess); return; } b.then(d => { if (id !== run) return; if (!d) { tm = setTimeout(fin, guess); return; } cur = snd.voice(d); if (!cur) { tm = setTimeout(fin, guess); return; } tm = setTimeout(fin, d.duration * 1000); }); }; next(); };
+    const play = (turns, after) => { const id = ++run; on = true; let k = 0; const next = () => { if (id !== run) return; if (k >= turns.length) { on = false; pri = -1; last = cat; if (after) after(); tm = setTimeout(() => id === run && cap(null), 700); return; } curK = k; const t = turns[k++]; curW = t[1]; cap(t); if (turns[k]) load(turns[k]); const guess = Math.max(1.1, t[2].length * .06) * 1000, b = load(t); lt0 = performance.now(); ldur = guess / 1000; let done = false; const fin = () => { if (done || id !== run) return; done = true; tm = setTimeout(next, 40 + Math.random() * 190); };
+      if (!b) { tm = setTimeout(fin, guess); return; } b.then(d => { if (id !== run) return; if (!d) { tm = setTimeout(fin, guess); return; } cur = snd.voice(d); if (!cur) { tm = setTimeout(fin, guess); return; } lt0 = performance.now(); ldur = d.duration; tm = setTimeout(fin, d.duration * 1000); }); }; next(); };
     // running chat. Two kinds: the long recorded stories (told in parts), and chats put together from small pools
     // (characters, would-you-rather, little debates, callbacks). A chat cut off by the cricket carries on from the cut line.
     const KEY = 'fiveovers.talk', S = VOICE._S || [], K = VOICE._K || {}; let st = null; try { st = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
@@ -48,6 +48,9 @@ function makeScenes(A) {
       const q = [], add = r => { if (r) q.push(r); }, known = st.seen.filter(c => K['cb.' + c]); let x = Math.random();
       // talk about the match itself a good chunk of the time
       // cricket yarns about old legends, and what they'd do as captain (used once those lines are recorded)
+      // strategy chain for the moment in the match: opener + plan + reason or pushback + sign-off, each piece swappable
+      const sit = tags.filter(t => K['sa.' + t + '.m']);
+      const fresh = sit.filter(t => t !== lastSit || Date.now() - lastSitT > 60000); if (fresh.length && Math.random() < .42) { const tg = R(fresh); lastSit = tg; lastSitT = Date.now(); const a = Math.random() < .5 ? 'm' : 'h', b = other(a); add(pick('sa.' + tg + '.' + a)); add(pick('sb.' + tg + '.' + b)); if (Math.random() < .85) add(pick('sc.' + a)); if (Math.random() < .7) add(pick('sd.' + b)); return q; }
       if (K['lg.m'] && Math.random() < .3) { const a = Math.random() < .55 ? 'm' : 'h', b = other(a); add(pick('lg.' + a)); add(pick('lgr.' + b)); if (Math.random() < .55) add(pick('lgx.' + a)); return q; }
       if (K['st.m'] && Math.random() < .22) { const a = Math.random() < .5 ? 'm' : 'h', b = other(a); add(pick('st.' + a)); add(pick('sr.' + b)); if (Math.random() < .35) add(pick('ax.' + R([a, b]))); return q; }
       const live = tags.filter(t => K['an.' + t + '.m']);
@@ -62,7 +65,7 @@ function makeScenes(A) {
       if (q.length && Math.random() < .25) { const r = pick('br.' + turn(q[0])[1]); if (r) q.unshift(r); }
       return q;
     };
-    const cutAt = () => { if (st.cur) { st.cur.k = Math.max(0, curK - pre); st.cur.cut = 1; keep(); } };
+    const cutAt = () => { if (st.cur) { const k = base + Math.max(0, curK - pre) + ((performance.now() - lt0) / 1000 > ldur * .5 ? 1 : 0); st.cur.k = st.cur.lc === k ? k + 1 : k; st.cur.lc = st.cur.k; st.cur.cut = 1; keep(); } };
     const finish = () => { const c = st.cur; st.cur = null; if (c && c.s) { st.p++; const t = S[st.o[st.i]]; if (!t || st.p >= t.length) { st.p = 0; st.i++; if (st.i >= st.o.length) { const last = st.o[st.o.length - 1]; st.o = order(); if (st.o[0] === last) st.o.reverse(); st.i = 0; } } } keep(); };
     const lines = c => c.s ? (S[st.o[st.i]] || [])[st.p] || [] : c.q.map(turn).filter(Boolean);
     const BALL = { dot: 'tq', beat: 'tb', one: 'tr', two: 'tr', three: 'tr' };
@@ -71,8 +74,8 @@ function makeScenes(A) {
       stop: () => { if (on && cat === 'chat') cutAt(); stop(); cap(null); }, talking: () => on, cat: () => on ? cat : '',
       // carry on the chat if nobody is talking
       chat(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false;
-        if (!st.cur) st.cur = Math.random() < .08 && S.length ? { s: 1, k: 0 } : { q: compose(o.tags), k: 0 };
-        let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } l = l.slice(Math.min(st.cur.k || 0, l.length - 1)); let turns = l; pre = 0;
+        if (!st.cur) st.cur = Math.random() < .16 && S.length ? { s: 1, k: 0 } : { q: compose(o.tags), k: 0 };
+        let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } if ((st.cur.k || 0) >= l.length) { finish(); return false; } base = Math.min(st.cur.k || 0, l.length - 1); l = l.slice(base); let turns = l; pre = 0;
         if (st.cur.cut) { const r = Math.random() < .25 && deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
         keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
       who: () => on ? curW : null, last: () => last,
@@ -349,7 +352,7 @@ function makeScenes(A) {
     },
     clean() { const s = Dir.cur; if (s && s.end) s.end(); for (const k in props) props[k].g.visible = false; if (fans) fans.forEach(a => a.root.visible = false); Dir.ts = 1; Dir.feed = false; W.wave = null; W.phones = 0; W.trailOn = false; W.tp.length = 0; W.screenFeed(null); W.ball.visible = true; },
     tick(dt) { const s = Dir.cur; if (!s) return; Dir.t += dt; s.tick(Dir.t, dt); if (Dir.t >= s.dur) Dir.next(); },
-    skip() { if (!Dir.cur || Dir.t < .3) return; Dir.q.length = 0; voice.stop(); Dir.next(); },
+    skip() { if (!Dir.cur || Dir.t < .3) return; Dir.q.length = 0; Dir.next(); },
     // abandon everything without calling back (leaving the match)
     abort() { if (!Dir.cur) return; Dir.q = []; Dir.done = null; Dir.next(); },
     // second camera for the giant screen
