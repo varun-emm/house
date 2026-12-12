@@ -1,4 +1,4 @@
-const BUILD = { v: 24, name: 'Holding', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 25, name: 'Kapil', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -29,7 +29,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=24').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=25').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -104,7 +104,7 @@ function prep(keep) {
   const s = G.side, hx = bo.hand === 'R' ? .45 : -.45, bx = bo.hand === 'R' ? .66 : -.66; G.hx = hx; G.bx = bx;
   const st = G.st = actor(i.bat, i.st, 'bat'); st.mirror(s < 0).at(-.36 * s, 8.95, s * PI / 2); st.lift = false; st.lk = 0; st.play('face', {});
   const ns = G.ns = actor(i.bat, i.ns, 'bat'); ns.mirror(false).at(-bx * 2.5, -9.3, 0); ns.play('batIdle', {});
-  const bwl = G.bwl = actor(i.bowl, i.bowler, 'bowl'); bwl.lefty = bo.hand === 'L'; bwl.mirror(bo.hand === 'L').at(bx, G.spin ? -14.6 : -23, 0); bwl.spin = G.spin; bwl.play('stand', {});
+  const bwl = G.bwl = actor(i.bowl, i.bowler, 'bowl'); bwl.lefty = bo.hand === 'L'; G.wd = (i.bowler * 7 + CK.TEAMS[i.bowl].players[i.bowler].n.length) % 2 ? 0 : G.spin ? 1.6 : 2.6; bwl.mirror(bo.hand === 'L').at(bx, (G.spin ? -14.6 : -23) - G.wd, 0); bwl.spin = G.spin; bwl.play('stand', {});
   const wkIdx = CK.TEAMS[i.bowl].wk, wk = G.wk = actor(i.bowl, wkIdx, 'keep'); wk.at(.35 * s, G.spin ? 11.5 : 19.5, PI); wk.reach = null; wk.play('crouch', {}); wk.root.visible = !(G.ub && G.spin);   // a keeper standing up would hide the ball from you
   G.F = []; const names = CK.TEAMS[i.bowl].players.map((_, k) => k).filter(k => k !== i.bowler && k !== wkIdx);
   if (!G.nets) CK.fieldSetup(G.ub ? G.aiFld : G.fld, s, G.spin).forEach((p, k) => { const a = actor(i.bowl, names[k], 'field'); a.mirror(false).at(p.x, p.z); a.face(0, CK.CZ); a.k = 16; a.reach = null; a.play('stand', {}); G.F.push({ a, x: p.x, z: p.z, hx: p.x, hz: p.z, react: p.n === 'slip' ? .24 : .33, sp: 6.6, idx: names[k], n: p.n }); });
@@ -172,11 +172,13 @@ function powerShot(id, p0, v, mode) {
 // run-up: batting, a long lens on the bowler then back to your view before he lets go; bowling, over his shoulder as he runs in
 function runCam() {
   const q = clamp(G.t / G.run, 0, 1), p = G.bwl.root.position, cut = !!G.rc; G.rc = 0;
-  if (G.ub) { if (q < .52 && !(G.aiPw && G.aiPw.id === 'ghost')) setCam([.12 * G.side + .35, F(3.05, 2.8), F(17.6, 16.9)], [p.x, 1.35 - q * .3, p.z], F(12, 8.5) + q * F(7, 4), cut, 5, 9); else setCam([.12 * G.side, F(2.75, 2.5), F(16.9, 16.2)], [.06 * G.side, F(.5, .9), -2], F(41, 29) * (clutch() ? .91 : 1), false, 6, 8); }
+  if (G.ub) batView(1 - sm(q), false, 6, 8);
   else if (q < .72) { const s = Math.sign(G.bx) || 1; setCam([p.x + s * .95, 1.95, p.z - 3.3 + q * .4], [p.x * .3, 1.05, 8], F(50, 38), cut, 6, 8); } else batCam(false);
 }
+// the batting view from behind the batter: z = 1 is the wide wait shot, 0 is the tight shot at release
+function batView(z, cut, a, b) { setCam([.12 * G.side, F(2.75, 2.5) + .55 * z, F(16.9, 16.2) + 2.6 * z], [.06 * G.side, F(.5, .9) + .1 * z, -2], F(41, 29) * (1 + .3 * z) * (clutch() ? .91 : 1), cut, a, b); }
 function batCam(cut) {
-  if (G.ub) setCam([.12 * G.side, F(2.75, 2.5), F(16.9, 16.2)], [.06 * G.side, F(.5, .9), -2], F(41, 29) * (clutch() ? .91 : 1), cut);
+  if (G.ub) batView(0, cut);
   else setCam([F(-.2, -.4) * Math.sign(G.bx), 5.4, -24.6], [0, F(.15, .5), F(5.4, 6)], F(27, 21), cut);
 }
 
@@ -194,12 +196,12 @@ function aimMarks() {
 }
 function pressBowl() { if (G.phase !== 'aim') return; if (PVP() && !pvGot('nod')) return toast(`Waiting for ${PV.opp} to get ready`); store.set('hw', 1); $('hint').classList.add('hid'); $('bowl').classList.add('hid'); startRun(); const w = zone(); $('mt').classList.remove('hid'); const z = $('mt').querySelector('.z'), p = $('mt').querySelector('.p'); z.style.left = (w.c - w.w) * 100 + '%'; z.style.width = w.w * 200 + '%'; p.style.left = (w.c - w.w * .3) * 100 + '%'; p.style.width = w.w * 60 + '%'; G.tap = null; if (PVP()) Net.send({ t: 'run', s: PV.seq, del: G.del, tgt: { x: G.tgt.x, z: G.tgt.z } }); $('mt').querySelector('p').textContent = 'Tap in the green'; }
 const zone = () => ({ c: .84, w: (.05 + .055 * G.bo.acc) * (!G.spin && G.tgt.z > 8 ? .6 : 1) });
-function tapRelease() { if (G.tap != null) return; const m = G.t / G.run; G.tap = m; const { c, w } = zone(), a = Math.abs(m - c), p = $('mt').querySelector('p'); snd.tick(); p.textContent = m > .96 ? 'No ball!' : a < w * .3 ? 'Perfect' : a < w ? 'Good' : m < c ? 'Too early' : 'Too late'; }
+function tapRelease() { if (G.tap != null || G.t < 0) return; const m = G.t / G.run; G.tap = m; const { c, w } = zone(), a = Math.abs(m - c), p = $('mt').querySelector('p'); snd.tick(); p.textContent = m > .96 ? 'No ball!' : a < w * .3 ? 'Perfect' : a < w ? 'Good' : m < c ? 'Too early' : 'Too late'; }
 
 // ---------- the ball ----------
 function startRun() {
   G.rc = 1; if (G.m && Math.random() < .2) Dir.voice.runIn();
-  G.phase = 'runup'; powerUI(); G.t = 0; G.run = G.spin ? 1.5 : 2.0; G.z0 = G.spin ? -14.6 : -22; G.bwl.play('bowl', {}); G.bwl.u = -G.run;
+  G.phase = 'runup'; powerUI(); G.run = G.spin ? 1.5 : 2.0; G.z0 = G.spin ? -14.6 : -22; G.wt = (G.wd || 0) / 1.45; G.t = -G.wt; if (G.wt) G.bwl.play('walk', {}); else { G.bwl.play('bowl', {}); G.bwl.u = -G.run; }
   for (const f of G.F) if (!f.bowler && !f.keeper) f.a.play('ready', {});
   if (G.ub && !PVP()) { const lv = CK.levelBowl(set.bowl), c = G.nets ? { ballsLeft: 60, acc: lv.acc } : { ballsLeft: ballsLeft(), acc: lv.acc }; G.next = G.aiPw ? powerBall(G.aiPw.id) : CK.aiDelivery(G.bo, G.side, c); }
 }
@@ -328,7 +330,7 @@ function finishNoHit(kind) {
   if (kind === 'bowled') { W.breakStumps(1, 1, 1); snd.stumps(); G.wk.play('celebrate', {}); } if ((kind === 'lbw' || kind === 'appeal') && !G.quietPad) { snd.pad(); G.bwl.play('appeal', {}); G.wk.play('appeal', {}); } if (kind === 'appeal') G.kind = 'lbw';
 }
 function announce() {
-  const o = G.out; o.done = true; if (PV.on && PV.str) Net.send({ t: 'res', s: PV.seq, T: PV.str.T, o: { res: o.res, text: o.text, sub: o.sub, cls: o.cls, at: o.at, end: o.end }, b: pvClone({ ball: G.ball, fin: G.fin, throw: G.throw, kind: G.kind, pwDone: G.pwDone }) }); Dir.rec.mark('ann'); const i = ctx(), yours = G.ub, big = o.cls === 'six' || o.cls === 'four' || o.cls === 'out';
+  const o = G.out; o.done = true; if (PV.on && PV.str) Net.send({ t: 'res', s: PV.seq, T: PV.str.T, o: { res: o.res, text: o.text, sub: o.sub, cls: o.cls, at: o.at, end: o.end }, b: pvClone({ mk: G.ball && G.next ? { r: { x: G.hx, y: 2.2, z: -8.8 }, t: G.next.target, k: G.next.kmh, d: G.next.del, s: G.spin, bonus: G.ball.bonus } : null, fin: G.fin, throw: G.throw, kind: G.kind, pwDone: G.pwDone }) }); Dir.rec.mark('ann'); const i = ctx(), yours = G.ub, big = o.cls === 'six' || o.cls === 'four' || o.cls === 'out';
   if (o.res) { if (!G.nets) { const inn = I(); inn.hist.push({ id: G.ball.del.id, z: G.ball.target.z, x: G.ball.target.x }); if (inn.hist.length > 8) inn.hist.shift(); if (inn.over.length && inn.ovEnd) { inn.over = []; } inn.ovEnd = false; const wasSt = inn.st, bb = inn.b[wasSt], was = inn.b.map(x => x.in), r0 = bb.r, f0 = formOf(); o.ev = CK.applyBall(G.m, o.res); if (inn.dz && inn.dz.n > 0 && inn.dz.idx === wasSt && G.kind !== 'power' && !o.res.wide) inn.dz.n--;
       inn.b.forEach((x, k) => { if (x.in && !was[k] && ['msdhoni', 'viratkohli', 'rohitsharma'].includes(CK.TEAMS[inn.bat].players[k].pid)) G.entry = k; });
       if (!o.res.wide) { if (o.res.four || o.res.six) { bb.hot = (bb.hot || 0) + 1; bb.dot = 0; } else if (!o.res.runs) { bb.dot = (bb.dot || 0) + 1; bb.hot = 0; } else { bb.dot = 0; bb.hot = Math.max(0, (bb.hot || 0) - 1); } }
@@ -398,13 +400,15 @@ function tick(dt) {
   if (ph === 'remote') return pvPlay(dt);
   if (ph === 'review' && G.rvNet) { G.rvT += dt; if (pvGot('rva')) { const y = PV.inbox.rva.yes; PV.inbox.rva = null; G.rvNet = false; if (y) startDRS(); else G.phase = 'after'; } else if (G.rvT > 11) { G.rvNet = false; G.phase = 'after'; } return; }
   if (ph === 'review') { G.rvT += dt; if (G.rvAI) { if (G.rvT > 1.3) startDRS(); } else { $('rev').querySelector('u').style.width = Math.max(0, 100 - G.rvT / 8 * 100) + '%'; if (G.rvT > 8) review(false); } return; }
-  if (ph === 'wait') { if (G.ub) { const k = sm(clamp(G.t / 3, 0, 1)); setCam([.12 * G.side, F(2.85, 2.6) - k * .1, F(18.2, 17.4) - k * 1.3], [.06 * G.side, F(.5, .9), -2], F(41, 29), false, 2, 3); } W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.6 && G.t - G.rt > 1.1 && (!PVP() || pvGot('run'))) { if (PVP()) { const m = PV.inbox.run, d = CK.deliveries(G.bo, G.side)[m.del] || CK.deliveries(G.bo, G.side)[0]; G.next = { del: d, target: m.tgt, kmh: G.bo.kmh * d.sp }; } startRun(); } }
+  if (ph === 'wait') { if (G.ub) batView(1, false, 2, 3); W.ball.position.copy(G.bwl.handPos(tmp)); if (!G.hold && G.ready && G.t > 1.6 && G.t - G.rt > 1.1 && (!PVP() || pvGot('run'))) { if (PVP()) { const m = PV.inbox.run, d = CK.deliveries(G.bo, G.side)[m.del] || CK.deliveries(G.bo, G.side)[0]; G.next = { del: d, target: m.tgt, kmh: G.bo.kmh * d.sp }; } startRun(); } }
   else if (ph === 'aim') { W.ball.position.copy(G.bwl.handPos(tmp)); }
   else if (ph === 'runup') {
+    if (G.t < 0) { G.bwl.at(G.bx, G.z0 + G.t * 1.45); W.ball.position.copy(G.bwl.handPos(tmp)); runCam(); } else {
+    if (G.bwl.name !== 'bowl') G.bwl.play('bowl', {});
     const u = G.t - G.run; G.bwl.u = u; G.bwl.at(G.bx, G.z0 + (-9.0 - G.z0) * clamp(G.t / G.run, 0, 1)); W.ball.position.copy(G.bwl.handPos(tmp));
     if (G.ub && u > -.75 && !(G.aiPw && G.aiPw.id === 'ghost')) { W.mark.visible = true; W.mark.position.set(G.next.target.x, .03, G.next.target.z); }
     if (!G.ub) { $('mt').querySelector('.nd').style.left = clamp(G.t / G.run, 0, 1) * 100 + '%'; }
-    runCam(); if (u > -.35) G.st.lift = true; if (u >= 0) release();
+    runCam(); if (u > -.35) G.st.lift = true; if (u >= 0) release(); }
   }
   if (G.phase === 'flight') {
     G.tB += dt * G.ts; const b = G.ball; G.bwl.u = G.t; if (G.t < .5) G.bwl.root.position.z = -9 + G.t * 4; else if (G.bwl.name === 'bowl') G.bwl.play('ready', {});
@@ -549,7 +553,7 @@ function menu() {
   G.phase = 'menu'; G.paused = false; G.nets = null; G.m = null; menuA = []; W.setCrowd(set.team, set.opp); W.screen({ big: `${set.team} v ${set.opp}` }); W.clearCracks(); W.power(0); W.stars(null); W.ghost.visible = false; W.ads();
   const sv = store.get('save', null), ok = sv && !sv.done && sv.xi && sv.inns && sv.inns.length && !(sv.season && !Lg.owns(sv)), cur = Lg.current(), it = (go, n, d) => `<button class="mi" data-go="${go}"><b>${n}</b><span>${d}</span></button>`; let live = '';
   if (ok) { const i = CK.inn(sv); live += it('resume', 'Resume match', `${sv.a} v ${sv.b}: ${i.bat} ${i.runs}/${i.wk} (${CK.overs(i.balls)})`); } if (cur) live += it('lhub', 'Your ' + cur.name.toLowerCase(), cur.text);
-  sheet(`<h1 class="logo" aria-label="Voop Cricket 27"><img src="helmet.png" alt=""><span class="lw" aria-hidden="true"><span class="ov">VOOP</span><span class="ck" data-t="CRICKET">CRICKET</span><span class="n27"><i>27</i></span></span></h1><div class="mlist">${live ? `<div class="live">${live}</div>` : ''}${it('quick', 'Quick match', 'One game, any two teams').replace('class="mi"', live ? 'class="mi"' : 'class="mi gold"')}${it('pvmenu', 'Play a friend', 'Two phones, vs or team up')}${it('tleague', 'League', 'Full season with playoffs')}${it('trr', 'Round robin', 'Everyone plays everyone')}${it('tko', 'Knockout', 'Win or go home')}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings${G.upd ? '<i class="badge">New</i>' : ''}</button></div></div>`, 'menu'); W.idle = .12;
+  sheet(`<h1 class="logo" aria-label="Voop Cricket 27"><span class="hero" aria-hidden="true"><i class="bar"><b></b><b></b><b></b></i><i class="hat"></i><svg class="ast" viewBox="-50 -50 100 100"><g stroke="#0b0a14" stroke-width="15" stroke-linecap="round">${[0, 45, 90, 135].map(r => `<line x1="0" y1="-40" x2="0" y2="40" transform="rotate(${r})"/>`).join('')}</g></svg><svg class="spk" viewBox="-50 -50 100 100"><path d="M0-48C5-10 10-5 48 0 10 5 5 10 0 48-5 10-10 5-48 0-10-5-5-10 0-48Z" fill="#fff" stroke="#0b0a14" stroke-width="5"/></svg><i class="chk"></i><img class="mk" src="mark.svg" alt=""><img class="toy t1" src="clay-ball.png" alt=""><img class="toy t2" src="clay-stumps.png" alt=""><img class="toy t3" src="clay-star.png" alt=""></span><span class="lw" aria-hidden="true"><span class="vp">VOOP</span><span class="ck">CRICKET</span><span class="n27">27</span></span></h1><div class="mlist">${live ? `<div class="live">${live}</div>` : ''}${it('quick', 'Quick match', 'One game, any two teams').replace('class="mi"', live ? 'class="mi"' : 'class="mi gold"')}${it('pvmenu', 'Play a friend', 'Two phones, vs or team up')}${it('tleague', 'League', 'Full season with playoffs')}${it('trr', 'Round robin', 'Everyone plays everyone')}${it('tko', 'Knockout', 'Win or go home')}<div class="two"><button class="btn" data-go="nets">Nets</button><button class="btn" data-go="settings">Settings${G.upd ? '<i class="badge">New</i>' : ''}</button></div></div>`, 'menu'); W.idle = .12;
 }
 // put two teams on the field and go to the toss
 // pick the sky for this match: a fixed one from Settings, or a surprise
@@ -804,7 +808,7 @@ function pvPlay(dt) {
   while (B.length > 2 && B[1].T <= P.pt) B.shift(); const f = B[0], g = B[1] || f; pvApply(f, g, g === f ? 0 : clamp((P.pt - f.T) / Math.max(.001, g.T - f.T), 0, 1));
   if (g.h && P.hitT == null) { P.hitT = P.pt; G.cam = { base: [0, 6.5, -24], cut: true }; Dir.rec.mark('hit'); }
   if (P.hitT != null) followCam(dt, P.pt - P.hitT); else batCam(false);
-  if (P.res && !P.ann && P.pt >= P.res.T) { P.ann = true; if (P.res.b) { const b = P.res.b; G.ball = b.ball || G.ball; G.fin = b.fin || null; G.throw = b.throw || null; G.kind = b.kind || null; G.pwDone = b.pwDone || null; } G.out = Object.assign({}, P.res.o); announce(); }
+  if (P.res && !P.ann && P.pt >= P.res.T) { P.ann = true; if (P.res.b) { const b = P.res.b, k = b.mk; if (PV.co && k) { G.ball = CK.makeBall(k.r, k.t, k.k, k.d, k.s); if (k.bonus != null) G.ball.bonus = k.bonus; } G.fin = b.fin || null; G.throw = b.throw || null; G.kind = b.kind || null; G.pwDone = b.pwDone || null; } G.out = Object.assign({}, P.res.o); announce(); }
   if (P.end && P.ann && P.pt >= P.end.T) pvEndBall();
 }
 function pvEndBall() {
