@@ -1,4 +1,4 @@
-const BUILD = { v: 21, name: 'Hadlee', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 22, name: 'Botham', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -29,7 +29,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=21').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=22').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -214,8 +214,8 @@ function release() {
   }
   const bp = G.ub ? G.aiPw : G.armed ? G.avail : null;
   if (bp) { bp.used = true; if (G.ub || G.tapOk) { G.pwB = { id: bp.id, perf: !G.ub && G.tapPerf }; G.next = powerBall(bp.id); } else toast('Missed the green. Power wasted'); }
-  const n = G.next; G.ball = CK.makeBall(rel, n.target, n.kmh, n.del, G.spin); G.ball.bonus = G.ub ? 0 : G.bonus; G.ts = (G.ub ? CK.levelBowl(PV.on ? 6 : set.bowl).time : .55) * (G.spin ? 1.32 : 1); G.tB = 0; G.phase = 'flight'; G.t = 0; W.trailOn = true; W.trailScale = 1; G.st.lift = true; G.bounced = false;
-  G.kmh = Math.round(n.kmh); bigScreen(); $('spd').innerHTML = Math.round(n.kmh) + ' km/h' + (G.nb ? '<br>No ball' : ''); G.autoErr = CK.gauss(CK.levelBowl(PV.on ? 6 : set.bowl).auto * (dazed() ? 1.5 : 1) * (G.pwB && G.pwB.id === 'ghost' ? 1.9 : 1));
+  const n = G.next; G.ball = CK.makeBall(rel, n.target, n.kmh, n.del, G.spin); G.ball.bonus = G.ub ? 0 : G.bonus; G.ts = (G.ub ? CK.levelBowl(PV.on ? 6 : set.bowl, PV.on).time : .55) * (G.spin ? 1.32 : 1); G.tB = 0; G.phase = 'flight'; G.t = 0; W.trailOn = true; W.trailScale = 1; G.st.lift = true; G.bounced = false;
+  G.kmh = Math.round(n.kmh); bigScreen(); $('spd').innerHTML = Math.round(n.kmh) + ' km/h' + (G.nb ? '<br>No ball' : ''); G.autoErr = CK.gauss(CK.levelBowl(PV.on ? 6 : set.bowl, PV.on).auto * (dazed() ? 1.5 : 1) * (G.pwB && G.pwB.id === 'ghost' ? 1.9 : 1));
   if (PV.on) { if (!G.ub) return pvRemote(); PV.str = { T: 0, ac: 0 }; }
   if (G.pwB) { W.power(G.ub ? 0xff3b1f : 0xffa51f); W.trailScale = 1.6; if (G.pwB.id === 'ghost') G.ghostBall = CK.makeBall(rel, { x: n.target.x + .12 * G.side, z: n.target.z - .7 }, n.kmh * 1.1, { swing: 0, turn: -(n.del.turn || 0) * 1.5 }, true); }
   if (!G.ub) { const i = I(), lv = CK.levelBat(set.bat); const a = CK.aiBat(G.ball, { batter: G.bt, side: G.side, ballsLeft: ballsLeft(), wktsLeft: 10 - i.wk, need: need(), hist: i.hist, skill: lv.skill, fielders: G.F.map(f => ({ x: f.hx, z: f.hz })), par: CK.par(G.m), care: CK.care(G.m) }); if (i.freehit && a.mode !== 'shot') a.mode = 'shot'; if (!a.leave) G.aiAct = a; if (G.aiAct && dazed()) G.aiAct.err *= 1.7; if (G.aiAct) G.aiAct.err *= 1 - .16 * formOf();
@@ -227,7 +227,7 @@ const dazed = () => !G.nets && I().dz && I().dz.n > 0 && I().dz.idx === I().st;
 const MISSZ = 9.25;
 function swing(theta, mode, err) {
   const b = G.ball, side = G.side, st = G.st; const now = G.tB, rem = (b.tc - now) / G.ts;
-  const win = CK.windows(G.bt, mode, (G.ub ? CK.levelBowl(set.bowl).win : 1) * (G.ub && dazed() ? .62 : 1) * (G.ub ? 1 + .13 * formOf() : 1));
+  const win = CK.windows(G.bt, mode, (G.ub ? CK.levelBowl(set.bowl, PV.on).win : 1) * (G.ub && dazed() ? .62 : 1) * (G.ub ? 1 + .13 * formOf() : 1));
   if (G.ub && G.armed && G.avail) { G.avail.used = !G.avail.net; G.pwH = { id: G.avail.id }; if (mode === 'defend') mode = 'shot'; }
   G.act = { theta, mode, err, win, hitAt: Math.max(b.tc, now + .06 * G.ts) };
   const p = b.pos(G.act.hitAt), rel = Math.atan2(Math.sin(theta), Math.cos(theta)) * side * 180 / PI; let type;
@@ -410,7 +410,7 @@ function tick(dt) {
     G.tB += dt * G.ts; const b = G.ball; G.bwl.u = G.t; if (G.t < .5) G.bwl.root.position.z = -9 + G.t * 4; else if (G.bwl.name === 'bowl') G.bwl.play('ready', {});
     const p = b.pos(G.tB, tmp); W.ball.position.set(p.x, p.y, p.z); if (!G.bounced && G.tB > b.T) { G.bounced = true; snd.bounce(); W.mark.visible = false; }
     // ring
-    if (G.ub) { const rem = (b.tc - G.tB) / G.ts - LEAD, w = CK.windows(G.bt, G.mode, CK.levelBowl(set.bowl).win); if (set.ring && !set.auto && !G.act && !(G.pwB && G.pwB.id === 'ghost') && rem < .55 && rem > -w.B) { W.ring.visible = true; W.ring.position.set(b.c.x, b.c.y, CK.CZ); const s = .3 + Math.max(0, rem) * 2.6; W.ring.scale.set(s, s, 1); W.ring.material.color.set(Math.abs(rem) < w.P ? 0x58e08a : Math.abs(rem) < w.G ? 0xffd91f : 0xffffff); } else W.ring.visible = false; }
+    if (G.ub) { const rem = (b.tc - G.tB) / G.ts - LEAD, w = CK.windows(G.bt, G.mode, CK.levelBowl(set.bowl, PV.on).win); if (set.ring && !set.auto && !G.act && !(G.pwB && G.pwB.id === 'ghost') && rem < .55 && rem > -w.B) { W.ring.visible = true; W.ring.position.set(b.c.x, b.c.y, CK.CZ); const s = .3 + Math.max(0, rem) * 2.6; W.ring.scale.set(s, s, 1); W.ring.material.color.set(Math.abs(rem) < w.P ? 0x58e08a : Math.abs(rem) < w.G ? 0xffd91f : 0xffffff); } else W.ring.visible = false; }
     if (G.ub && set.auto && !G.act) { const now = (G.tB - b.tc) / G.ts + LEAD; if (G.queue == null) { if (now > G.autoErr) G.qLate = true; if (now > LEAD && b.hitsStumps && !G.pwB) swing(0, 'defend', 0); } else if (now >= G.autoErr) { swing(G.queue, G.mode, G.qLate ? Math.max(0, now) : G.autoErr); } }
     if (G.aiAct && !G.act) { const now = (G.tB - b.tc) / G.ts + LEAD; if (now >= G.aiAct.err) swing(G.aiAct.theta, G.aiAct.mode, G.aiAct.err); }
     if (G.ghostBall) { const q = G.ghostBall.pos(G.tB, {}); W.ghost.visible = q.z < 9; W.ghost.position.set(q.x, q.y, q.z); }
