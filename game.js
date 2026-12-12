@@ -1,4 +1,4 @@
-const BUILD = { v: 20, name: 'Richards', date: '12 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 21, name: 'Hadlee', date: '12 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -22,30 +22,33 @@ const BADGE = {
 };
 // ---------- sound ----------
 const snd = (() => {
-  let ac, master, crowd, hushT = 0, duckT = 0, CB = null; const beds = {}, MU = {}; const noise = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }; let nb;
+  let ac, master, crowd, hushT = 0, duckT = 0, CB = null; const beds = {}, MU = { buf: {} };
+  // menu songs start downloading the moment the game opens, so they're ready on the first tap
+  const SONGB = typeof SONGS !== 'undefined' ? Object.fromEntries(SONGS.map(f => [f, fetch(f).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)])) : {};
+  const prepSongs = () => { for (const f in SONGB) SONGB[f].then(ab => ab && !MU.buf[f] && ac.decodeAudioData(ab.slice(0))).then(b => { if (b) MU.buf[f] = b; }).catch(() => { }); }; const noise = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }; let nb;
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=20').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=21').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
-    init() { if (ac) { ac.state === 'suspended' && ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); nb = noise(); const s = ac.createBufferSource(), f = ac.createBiquadFilter(); crowd = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5; crowd.gain.value = 0; s.connect(f).connect(crowd).connect(master); s.start(); loadCrowd(); } catch (e) { } },
+    init() { if (ac) { ac.state === 'suspended' && ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); nb = noise(); const s = ac.createBufferSource(), f = ac.createBiquadFilter(); crowd = ac.createGain(); s.buffer = nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5; crowd.gain.value = 0; s.connect(f).connect(crowd).connect(master); s.start(); prepSongs(); loadCrowd(); } catch (e) { } },
     ac: () => ac,
     crowd(v) { if (!crowd) return; const n = performance.now(), k = (n < hushT ? .12 : 1) * (n < duckT ? .55 : 1) * (G.paused ? .08 : 1), on = set.sound && !frame.plain ? 1 : 0, t = ac.currentTime, tc = n < hushT ? .05 : .25;
-      if (CB) { crowd.gain.setTargetAtTime(0, t, .3); const x = Math.min(1.4, v); beds.bed.gain.setTargetAtTime(on * k * (.5 + .25 * Math.min(1, x)), t, tc); beds.hype.gain.setTargetAtTime(on * k * Math.max(0, x - .25) * .55, t, tc); beds.rain.gain.setTargetAtTime(on * (G.paused ? .1 : 1) * (W.L && W.L.rain ? .55 : 0), t, .6); this.music(); return; }
+      if (CB) { crowd.gain.setTargetAtTime(0, t, .3); const x = Math.min(1.4, v); beds.bed.gain.setTargetAtTime(on * k * (.5 + .25 * Math.min(1, x)), t, tc); beds.hype.gain.setTargetAtTime(on * k * Math.max(0, x - .25) * .55, t, tc); beds.rain.gain.setTargetAtTime(on * (G.paused ? .1 : 1) * (W.L && W.L.rain ? .55 : 0), t, .6); return; }
       crowd.gain.setTargetAtTime(on * (.028 + Math.min(1.5, v) * .16) * k, t, tc); },
     ooh() { shot('ooh', .8); }, ready: () => !!CB, song: () => MU.src ? [MU.last, +MU.g.gain.value.toFixed(2)] : null,
     // menu songs (SONGS in crowd.js): shuffle in the menu only, fade out once a match starts
     music() { if (!ac || typeof SONGS === 'undefined' || !SONGS.length) return; const want = set.sound && frame.plain ? .55 : 0;
       if (!MU.g) { MU.g = ac.createGain(); MU.g.gain.value = 0; MU.g.connect(master); }
       MU.g.gain.setTargetAtTime(want, ac.currentTime, want ? .12 : .35);
-      if (want && !MU.src && !MU.busy) { MU.busy = true; const pool = SONGS.filter(f => f !== MU.last), f = pool[Math.floor(Math.random() * pool.length)] || SONGS[0]; MU.last = f;
+      if (want && !MU.src) { const ready = SONGS.filter(f => MU.buf[f]); if (!ready.length) return; const pool = ready.filter(f => f !== MU.last), f = pool.length ? pool[Math.floor(Math.random() * pool.length)] : ready[0]; MU.last = f;
         const fresh = !MU.played; MU.played = true;
-        fetch(f).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(buf => { MU.busy = false; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, at = fresh ? buf.duration * (.15 + Math.random() * .5) : 0;
+        { const buf = MU.buf[f], s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, at = fresh ? buf.duration * (.15 + Math.random() * .5) : 0;
           // jump in somewhere in the middle with a quick punchy fade, or start the next song from the top
           s.buffer = buf; s.connect(g).connect(MU.g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1.12, t + .3); g.gain.linearRampToValueAtTime(1, t + .75);
-          s.onended = () => { if (MU.src === s) MU.src = null; }; s.start(t, at); MU.src = s; }).catch(() => { MU.busy = false; }); }
+          s.onended = () => { if (MU.src === s) MU.src = null; }; s.start(t, at); MU.src = s; } }
       if (!want && MU.src && MU.g.gain.value < .01) { try { MU.src.stop(); } catch (e) { } MU.src = null; MU.played = false; } }, wkt() { if (!shot('wkt', .9)) this.roar(true); },
     hush(s) { hushT = performance.now() + s * 1000; },
     voice(buf) { if (!ac || !set.sound) return null; const s = ac.createBufferSource(), v = ac.createGain(); v.gain.value = 1.5; s.buffer = buf; s.connect(v).connect(master); s.start(); duckT = performance.now() + buf.duration * 1000; return s; },
@@ -517,6 +520,7 @@ function radar(force) {
 
 // ---------- input ----------
 let pd = null;
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => snd.init(), { capture: true, passive: true });
 canvas.addEventListener('pointerdown', e => { snd.init(); pd = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now(), lx: e.clientX, ly: e.clientY, used: G.phase === 'scene' }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { }
   if (G.phase === 'scene') { Dir.skip(); return; }
   if (G.phase === 'runup' && !G.ub) tapRelease(); if (G.hold) { G.hold = false; $('hint').classList.add('hid'); G.t = .6; pd.used = true; } });
@@ -659,7 +663,7 @@ function step(rdt) {
   const slow = G.slow > 0 && !G.paused; if (slow) G.slow -= rdt; const dt = G.phase === 'scene' ? rdt * Dir.ts : slow ? rdt * .36 : rdt;
   if (!G.paused) { tick(dt); if (G.phase === 'scene') Dir.tick(rdt); if (['wait', 'aim', 'runup', 'flight', 'after'].includes(G.phase)) radar(); }
   W.update(dt);
-  { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); }
+  { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); snd.music(); }
   // the commentators fill any quiet moment during a match
   if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight', 'remote'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; Dir.voice.chat({ tags: chatTags() }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
