@@ -26,7 +26,7 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=27').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=28').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || set.subs === false || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
@@ -154,9 +154,18 @@ function makeScenes(A) {
   };
 
   // ---------- beats: 20 tiny moments between balls (about two seconds, no captions) ----------
-  const signT = (() => { let tex = null, cv = null; return txt => { if (!cv) { cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; tex = new T.CanvasTexture(cv); } const x = cv.getContext('2d'), c = CK.TEAMS[A.ctx().bat]; x.fillStyle = '#fffdf3'; x.fillRect(0, 0, 256, 128); x.strokeStyle = c.main; x.lineWidth = 10; x.strokeRect(5, 5, 246, 118); x.fillStyle = '#12131a'; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = txt.split('|'); x.font = `900 ${w.length > 1 ? 34 : 46}px system-ui,sans-serif`; w.forEach((l, k) => x.fillText(l, 128, 64 + (k - (w.length - 1) / 2) * 40, 236)); tex.needsUpdate = true; return tex; }; })();
+  // a fan's homemade sign: marker or brush handwriting on coloured card, with a few stickers
+  const signT = (() => { let tex = null, cv = null; return txt => { if (!cv) { cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; }
+    const x = cv.getContext('2d'), c = CK.TEAMS[A.ctx().bat], pk = l => l[Math.floor(Math.random() * l.length)], hw = W.hw || [['system-ui', '', 900, 1]], [fn, , wt, sc] = pk(hw);
+    const papers = ['#fffdf3', '#ffe14d', '#ff9ad5', '#b9ecff', '#d4ff8a', '#ffc78a', c.main], bg = pk(papers), ink = bg === c.main ? c.ink : pk(['#16141c', '#e2262e', '#1f4fd6', '#6b2bd6', '#0a7a3a', c.dark || '#16141c'].filter(k => k !== bg));
+    x.clearRect(0, 0, 512, 256); x.fillStyle = bg; x.fillRect(0, 0, 512, 256); if (Math.random() < .5) { x.strokeStyle = bg === c.main ? '#ffffff' : c.main; x.lineWidth = 12; x.setLineDash(Math.random() < .5 ? [26, 14] : []); x.strokeRect(10, 10, 492, 236); x.setLineDash([]); }
+    const w = txt.split('|'), fs = Math.round((w.length > 1 ? 78 : 104) * sc); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `${wt} ${fs}px "${fn}",cursive`;
+    x.save(); x.translate(256, 128); x.rotate((Math.random() - .5) * .08); w.forEach((l, k) => x.fillText(l, 0, (k - (w.length - 1) / 2) * fs * .95 + 6, 440)); x.restore();
+    if (Math.random() < .4) { x.strokeStyle = ink; x.lineWidth = 6; x.beginPath(); for (let k = 90; k <= 422; k += 10) x.lineTo(k, 222 + Math.sin(k * .12) * 4); x.stroke(); }
+    if (W.sticker) { const n = 1 + Math.floor(Math.random() * 3), spots = [[52, 52], [460, 52], [460, 204], [52, 204]].sort(() => Math.random() - .5); for (let k = 0; k < n; k++) W.sticker(x, pk(W.stickers), spots[k][0], spots[k][1], 56 + Math.random() * 22, (Math.random() - .5) * .9); }
+    tex.needsUpdate = true; return tex; }; })();
   const sign = () => get('sign', () => { const g = new T.Group(), m = new T.Mesh(new T.PlaneGeometry(1.5, .75), new T.MeshBasicMaterial({ side: T.DoubleSide })); g.add(m); const st = new T.Mesh(new T.BoxGeometry(.04, .6, .04), new T.MeshLambertMaterial({ color: 0x8a6a3a })); st.position.y = -.6; g.add(st); return { g, m }; });
-  const SIGNS = ['MUM|I\'M ON TV', 'MY BOSS THINKS|I\'M SICK', 'HIT IT|HERE!', 'SIX = FREE|CHAI?', 'I CAME FOR|THE SAMOSA', 'BOWLERS NEED|HUGS TOO', 'WHERE IS|THE BALL?', 'OUT OF|OFFICE', 'CATCH IT AND|I\'LL MARRY YOU', 'THIS SIGN|WAS EXPENSIVE'];
+  const SIGNS = ['FREE CHAI|FOR A SIX!', 'FOUR = FREE|SAMOSA', 'Bunked office|for this', 'Hi Amma!|I\'m on TV', 'Catch it =|free dosa', 'WE WANT|6!!', 'Duck?|NOT TODAY', 'Will bowl|for biryani', 'Is it lunch|yet?', 'Super Over|PLEASE', 'MUM|I\'M ON TV', 'MY BOSS THINKS|I\'M SICK', 'HIT IT|HERE!', 'SIX = FREE|CHAI?', 'I CAME FOR|THE SAMOSA', 'BOWLERS NEED|HUGS TOO', 'WHERE IS|THE BALL?', 'OUT OF|OFFICE', 'CATCH IT AND|I\'LL MARRY YOU', 'THIS SIGN|WAS EXPENSIVE'];
   const XI = t => CK.TEAMS[t].players.map((_, k) => k), anyF = (i, not = []) => CK.pick(XI(i.bowl).filter(k => k !== i.bowler && k !== CK.TEAMS[i.bowl].wk && !not.includes(k)));
   const bare = () => { clearField(); ump.root.visible = false; W.ball.visible = false; };
   const bv = new V3();
