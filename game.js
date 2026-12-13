@@ -1,4 +1,4 @@
-const BUILD = { v: 30, name: 'Tendulkar', date: '13 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 31, name: 'Dravid', date: '13 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -41,7 +41,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=30').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=31').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -130,8 +130,8 @@ function prep(keep) {
   G.phase = G.ub ? 'wait' : 'aim'; G.t = 0; G.ready = !G.ub; G.rt = 0; if (G.st) G.st.nodT = undefined; batCam(true); hud(); radar(true);
   $('bat').classList.toggle('hid', !G.ub); $('bowl').classList.toggle('hid', G.ub); $('mt').classList.add('hid'); $('ban').classList.remove('go'); $('spd').textContent = '';
   const el = $('hint'); el.classList.add('hid');
-  if (G.ub && !store.get(set.auto ? 'hba' : 'hb', 0)) { el.innerHTML = (set.auto ? 'Auto timing is on. Swipe where you want to hit it any time before the ball arrives.' : 'Swipe where you want to hit it, just before the ball arrives. The ring turns green at the right moment.') + '<br><b>Tap to start</b>'; el.classList.remove('hid'); G.hold = true; } else G.hold = false;
-  if (!G.ub) { bowlUI(); aimMarks(); if (!store.get('hw', 0)) { el.innerHTML = 'Drag the pitch to move the target. Press Bowl, then tap when the needle is in the green.'; el.classList.remove('hid'); el.style.bottom = 'calc(200px + var(--sb))'; } } else el.style.bottom = '';
+  if (G.ub && !store.get(set.auto ? 'hba' : 'hb', 0)) { el.innerHTML = fine ? (set.auto ? 'Auto timing is on. Press a direction key (Q W E, A S D, Z C) any time before the ball arrives.' : 'Press a direction key (Q W E, A S D, Z C or the arrows) just before the ball arrives, or drag with the mouse. The ring turns green at the right moment.') + '<br><b>Press Space to start</b>' : (set.auto ? 'Auto timing is on. Swipe where you want to hit it any time before the ball arrives.' : 'Swipe where you want to hit it, just before the ball arrives. The ring turns green at the right moment.') + '<br><b>Tap to start</b>'; el.classList.remove('hid'); G.hold = true; } else G.hold = false;
+  if (!G.ub) { bowlUI(); aimMarks(); if (!store.get('hw', 0)) { el.innerHTML = fine ? 'Arrow keys move the target, 1 to 6 pick the delivery. Space to run in, Space again when the needle is in the green.' : 'Drag the pitch to move the target. Press Bowl, then tap when the needle is in the green.'; el.classList.remove('hid'); el.style.bottom = 'calc(200px + var(--sb))'; } } else el.style.bottom = '';
   powerUI(); G.rvNet = false; if (!G.nets && !PV.on) store.set('save', G.m); if (PV.co) { if (!PV.solo) coOwners(); if (coActive()) { PV.str = { T: 0, ac: 0 }; PV.buf = []; } else { PV.str = null; pvPassive(); } }
 }
 // ---------- powers ----------
@@ -573,7 +573,42 @@ for (const b of $('modes').children) b.addEventListener('pointerdown', () => { s
 $('dels').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.del = +b.dataset.k; bowlUI(); aimMarks(); snd.tick(); });
 $('flds').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; G.fld = b.dataset.f; const k = { x: G.tgt.x, z: G.tgt.z }; prep(true); G.tgt = k; aimMarks(); snd.tick(); });
 $('go').addEventListener('click', () => { snd.init(); pressBowl(); });
-addEventListener('keydown', e => { if (e.key === '1') setMode('defend'); if (e.key === '2') setMode('drive'); if (e.key === '3') setMode('shot'); if (e.key === ' ') { if (G.phase === 'scene') Dir.skip(); else if (G.phase === 'aim') pressBowl(); else if (G.phase === 'runup' && !G.ub) tapRelease(); else if (G.hold) { G.hold = false; $('hint').classList.add('hid'); } else if (G.phase === 'after') G.skip = true; } });
+// ---------- keyboard, for playing on a Mac or any computer ----------
+// Batting: W straight, A and D square, S fine, Q E Z C the diagonals (arrows work too); 1 2 3 shot type; Space when ready.
+// Bowling: arrows or WASD move the target, 1-6 pick the delivery, F changes the field, Space runs in and Space again lets go.
+// X arms a power. R reviews, N walks off. P or Esc pauses. Space or Enter skips a cut scene. H hides the key guide.
+const KDIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyQ: [-1, -1], KeyE: [1, -1], KeyZ: [-1, 1], KeyC: [1, 1] };
+const held = new Set(), fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+if (fine) { const sm = $('nod').querySelector('small'); if (sm) sm.textContent = 'or press Space'; } addEventListener('keyup', e => held.delete(e.code)); addEventListener('blur', () => held.clear());
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test(e.target.tagName || '')) return;
+  const k = e.code, open = sh.className !== 'hid', play = G.m && !G.m.done || G.nets;
+  if (k === 'Escape' || k === 'KeyP') { if (G.paused) { e.preventDefault(); return acts.unpause(); } if (play && !open && !['menu', 'idle'].includes(G.phase)) { e.preventDefault(); return pause(); } return; }
+  if (k === 'KeyH') { set.keys = set.keys === false; saveSet(); keysUI(true); return; }
+  if (open) return;   // menus: click, or Tab and Enter
+  if (KDIR[k] || k === 'Space') e.preventDefault();
+  if (e.repeat && !(KDIR[k] && G.phase === 'aim')) return;
+  held.add(k);
+  if (!$('rev').classList.contains('hid')) { if (k === 'KeyR' || k === 'KeyY') return $('revY').click(); if (k === 'KeyN') return $('revN').click(); }
+  if (k === 'Space' || k === 'Enter') {
+    if (G.phase === 'scene') return Dir.skip(); if (G.hold) { G.hold = false; $('hint').classList.add('hid'); if (!(G.phase === 'wait' && G.ub && !G.ready)) return; }
+    if (G.phase === 'wait' && G.ub && !G.ready) return nod(); if (G.phase === 'aim') return pressBowl(); if (G.phase === 'runup' && !G.ub) return tapRelease(); if (G.phase === 'after') G.skip = true; return;
+  }
+  if (k === 'KeyX' && !$('pw').classList.contains('hid')) return $('pw').click();
+  if (G.ub) { if (k === 'Digit1') setMode('defend'); if (k === 'Digit2') setMode('drive'); if (k === 'Digit3') setMode('shot');
+    if (KDIR[k]) { let x = 0, y = 0; for (const h of held) if (KDIR[h]) { x += KDIR[h][0]; y += KDIR[h][1]; } if (!x && !y) [x, y] = KDIR[k]; userSwipe(x * 60, y * 60); } return; }
+  if (G.phase === 'aim') { const n = /^Digit([1-9])$/.exec(k); if (n) { const b = $('dels').querySelectorAll('button')[+n[1] - 1]; if (b) b.click(); }
+    if (k === 'KeyF') { const bs = [...$('flds').querySelectorAll('button')], i = bs.findIndex(b => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true'); if (bs.length) bs[(i + 1) % bs.length].click(); } }
+});
+// bowling: held keys slide the target, like dragging it
+function keyAim(dt) { if (G.phase !== 'aim' || G.ub || !G.tgt) return; let x = 0, z = 0; for (const h of held) if (KDIR[h]) { x += KDIR[h][0]; z += KDIR[h][1]; } if (!x && !z) return;
+  G.tgt.x = clamp(G.tgt.x - x * 1.7 * dt, -1.5, 1.5); G.tgt.z = clamp(G.tgt.z - z * 6 * dt, -3, 8.9); aimMarks(); $('hint').classList.add('hid'); }
+// a small guide to the keys, on computers only
+function keysUI(force) { const el = $('keys'); if (!el) return; const on = fine && set.keys !== false && (G.m && !G.m.done || G.nets) && !G.paused && sh.className === 'hid', mode = !on ? '' : G.phase === 'scene' ? 'scene' : G.ub ? 'bat' : 'bowl';
+  if (mode === keysUI.m && !force) return; keysUI.m = mode; el.classList.toggle('hid', !mode);
+  el.innerHTML = mode === 'bat' ? '<b>Batting</b><span><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <kbd>Z</kbd><kbd>C</kbd> hit</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot</span><span><kbd>Space</kbd> ready</span><span><kbd>X</kbd> power · <kbd>P</kbd> pause · <kbd>H</kbd> hide</span>'
+    : mode === 'bowl' ? '<b>Bowling</b><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> aim</span><span><kbd>1</kbd>–<kbd>6</kbd> delivery · <kbd>F</kbd> field</span><span><kbd>Space</kbd> run in, <kbd>Space</kbd> let go</span><span><kbd>X</kbd> power · <kbd>P</kbd> pause · <kbd>H</kbd> hide</span>'
+    : mode === 'scene' ? '<span><kbd>Space</kbd> skip</span>' : ''; }
 
 // ---------- screens ----------
 const sh = $('sh');
@@ -700,6 +735,7 @@ const Lg = makeLeague({ sheet, acts, set, saveSet, store, BADGE, BOLT, G, snd, s
 // ---------- main loop ----------
 let last = performance.now(), acc = 0, fc = 0;
 function step(rdt) {
+  if (held.size) keyAim(rdt); if (fine) keysUI();
   { const plain = G.phase === 'menu' && !G.m; if (plain !== frame.plain) { frame.plain = plain; document.body.classList.toggle('plain', plain); } }
   const slow = G.slow > 0 && !G.paused; if (slow) G.slow -= rdt; const dt = G.phase === 'scene' ? rdt * Dir.ts : slow ? rdt * .36 : rdt;
   if (!G.paused) { tick(dt); if (G.phase === 'scene') Dir.tick(rdt); if (['wait', 'aim', 'runup', 'flight', 'after', 'remote', 'review'].includes(G.phase)) radar(); }
