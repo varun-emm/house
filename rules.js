@@ -7,8 +7,13 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------- squads ----------
-const data = typeof TEAMDATA !== 'undefined' ? { TEAMDATA, PL, IDS, NIDS } : require('./data.js');
-const TEAMS = data.TEAMDATA, DB = data.PL, ALL = data.IDS, NAT = data.NIDS || [], poolOf = t => NAT.includes(t) ? NAT : ALL;
+const data = typeof TEAMDATA !== 'undefined' ? { TEAMDATA, PL, IDS, NIDS, LIDS } : require('./data.js');
+const TEAMS = data.TEAMDATA, DB = data.PL, ALL = data.IDS, NAT = data.NIDS || [], LEG = data.LIDS || [];
+// three sets of teams: IPL, national sides and the all-time Legends
+const SETS = { ipl: ALL, nat: NAT, leg: LEG }, setOf = t => LEG.includes(t) ? 'leg' : NAT.includes(t) ? 'nat' : 'ipl', poolOf = t => SETS[setOf(t)], EVERY = [...ALL, ...NAT, ...LEG];
+// n teams for a tournament: the given ones first, then the rest of their set, then (when mix is on, or the set runs out) teams from the other sets
+const shuf = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+const fillTeams = (mine, n, mix) => { const own = poolOf(mine[0]).filter(t => !mine.includes(t)), rest = EVERY.filter(t => !mine.includes(t) && !own.includes(t)); return [...mine, ...(mix ? shuf([...own, ...rest]) : [...shuf(own), ...shuf(rest)])].slice(0, n); };
 // put eleven players (by id) on the field for a team, in batting order
 function setXI(t, ids) {
   const T = TEAMS[t], ps = ids.map(x => DB[x]).slice().sort((a, b) => a.pos - b.pos || b.bat - a.bat); T.players = ps;
@@ -26,7 +31,7 @@ function autoXI(ids) {
   for (let t = 0; t < 4; t++) { let c = ps.slice().sort((a, b) => (t ? Math.random() - .5 : b.ovr - a.ovr)).slice(0, 11), v = val(c), up = true; while (up) { up = false; for (const p of ps) if (!c.includes(p)) for (let i = 0; i < 11; i++) { const d = c.slice(); d[i] = p; const w = val(d); if (w > v + .01) { c = d; v = w; up = true; break; } } } if (!best || v > best.v) best = { c, v }; }
   return best.c.map(p => p.pid);
 }
-for (const t of ALL) setXI(t, TEAMS[t].first);
+for (const t of EVERY) setXI(t, TEAMS[t].first);
 const bowlersOf = t => TEAMS[t].players.map((p, i) => p.bowl ? i : -1).filter(i => i >= 0);
 const isSpin = b => b.k !== 'fast';
 
@@ -339,6 +344,6 @@ const lv = (n, a, b, c) => n <= 5 ? a + (b - a) * (n - 1) / 4 : b + (c - b) * (n
 const HARD = 2, hard = n => n <= 5 ? 1 : 1 + (HARD - 1) * (n - 5) / 5;
 const levelBat = n => ({ skill: lv(n, 1.8, 1.02, .6) / hard(n) });
 const levelBowl = (n, raw) => { const h = raw ? 1 : hard(n); return { time: lv(n, .36, .5, .7) * (raw ? 1 : 1 + .25 * (hard(n) - 1)), win: lv(n, 1.5, 1.06, .78) / h, acc: lv(n, .6, 1, 1.3) * h, auto: lv(n, .035, .055, .08) * h }; };
-return { padHit, lbwTrack, PADZ, DB, ALL, NAT, poolOf, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
+return { padHit, lbwTrack, PADZ, DB, ALL, NAT, LEG, SETS, setOf, EVERY, fillTeams, poolOf, setXI, autoXI, xiProblem, canBowl, isKeeper, restore, simMatch, env, G, STUMP_Z, CREASE_Z, CZ, ROPE, BALL_R, RUN_T, TEAMS, FIELDS, MODES, levelBat, levelBowl, rnd, gauss, clamp, pick, bowlersOf, isSpin, deliveries, makeBall, isWide, lengthName, relOf, aimFor, aiDelivery, windows, shotMatch, resolveHit, simulate, fieldSetup, planFielding, runsFor, aiBat, newMatch, startInnings, inn, setBowler, bowlerOptions, nick, par, care, inningsOver, POWERS, simBall, applyBall, overs };
 })();
 if (typeof module !== 'undefined') module.exports = CK;

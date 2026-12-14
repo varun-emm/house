@@ -369,9 +369,9 @@ BAN: { name: 'Bangladesh', short: 'Bangladesh', main: '#0d6a4a', dark: '#063f2b'
 };
 const NIDS = Object.keys(NKITS), byName = {};
 for (const pid in PL) byName[PL[pid].n] = PL[pid];
-for (const t of NIDS) {
-  const T = TEAMDATA[t] = { id: t, nat: 1, ...NKITS[t], squad: [], players: [], wk: 0, cap: 0, first: [] };
-  NRAW[t].split('\n').forEach(l => {
+function addSet(ids, RAWS, KITZ, tag) { for (const t of ids) {
+  const T = TEAMDATA[t] = { id: t, [tag]: 1, ...KITZ[t], squad: [], players: [], wk: 0, cap: 0, first: [] };
+  RAWS[t].split('\n').forEach(l => {
     const f = l.trim().split('|'), n = f[0], pid = t.toLowerCase() + '_' + n.toLowerCase().replace(/[^a-z]/g, '');
     let P;
     if (f[1] === '=') { const src = byName[n]; if (!src) throw new Error('No IPL player ' + n); P = { ...src, look: { ...src.look }, pid, team: t, os: false, un: false, pos: +f[3] || src.pos, role: f[4] || src.role }; if (src.bowl) P.bowl = { ...src.bowl }; P.ro = { W: 'Keeper', K: 'Keeper', B: 'Batter', A: 'All-rounder', P: 'Pace', S: 'Spin' }[P.role]; if (f[2].includes('c')) T.capP = pid; if (f[2].includes('x')) T.first.push(pid); }
@@ -383,7 +383,98 @@ for (const t of NIDS) {
     }
     PL[pid] = P; T.squad.push(pid);
   });
-}
+} }
+addSet(NIDS, NRAW, NKITS, 'nat');
+
+// Legends: all-time sides by era. Ratings are my own judgement of each player at his peak; kits and crests are my own designs.
+// Same line format as the national sides: Name|BACK NAME|shirt|role|flags|hand|bat|power|bowling|look|bats at|power play
+const LRAW = {
+PPK07: `Adam Gilchrist|GILCHRIST|18|W|x|L|.87|1.12||001|1|moon
+Virender Sehwag|SEHWAG|44|B|x|R|.85|1.14|o80R.48|210|1|
+Matthew Hayden|HAYDEN||B||L|.86|1.08||001|1|
+Ricky Ponting|PONTING|14|B|xc|R|.91|1.04||001|3|
+Rahul Dravid|DRAVID|19|B||R|.93|.84||200|3|
+Kumar Sangakkara|SANGAKKARA|11|K|x|L|.91|.98||300|4|
+Jacques Kallis|KALLIS|3|A|x|R|.93|.94|f138R.78|001|4|
+AB de Villiers|DE VILLIERS|17|B|x|R|.9|1.16||001|5|s360
+Yuvraj Singh|YUVRAJ|12|A|x|L|.82|1.14|s82L.7|210|6|stand
+Andrew Flintoff|FLINTOFF||A||R|.72|1.08|f144R.82|001|7|
+Dale Steyn|STEYN||P|x|R|.15|.55|f148R.9|010|9|
+Lasith Malinga|MALINGA|99|P|x|R|.15|.7|f145R.87|411|10|toe
+Shoaib Akhtar|SHOAIB||P||R|.15|.75|f158R.76|210|10|face
+Glenn McGrath|MCGRATH||P|x|R|.1|.45|f136R.95|000|11|
+Muttiah Muralitharan|MURALI||S|x|R|.12|.5|o85R.95|300|11|ghost`,
+PAS92: `Saeed Anwar|ANWAR||B|x|L|.87|1.02||210|1|
+Sanath Jayasuriya|JAYASURIYA||A|x|L|.8|1.16|s85L.76|300|1|moon
+Sachin Tendulkar|TENDULKAR|10|B|x|R|.96|1.04|l85R.55|200|2|
+Brian Lara|LARA||B|x|L|.95|1.06||400|3|
+Mark Waugh|M WAUGH||B||R|.88|.98|o80R.58|001|4|
+Aravinda de Silva|DE SILVA||B|x|R|.88|1.0|o82R.6|300|4|
+Steve Waugh|S WAUGH||A|xc|R|.88|.92|f125R.7|001|5|
+Ian Healy|HEALY||W|x|R|.7|.84||000|7|
+Wasim Akram|WASIM||P|x|L|.55|1.04|f146L.91|210|8|toe
+Shane Warne|WARNE|23|S|x|R|.35|.85|l84R.96|001|9|ghost
+Waqar Younis|WAQAR||P||R|.2|.75|f152R.86|210|9|toe
+Curtly Ambrose|AMBROSE||P|x|R|.15|.6|f142R.94|500|10|face
+Allan Donald|DONALD||P||R|.12|.5|f150R.87|000|10|
+Anil Kumble|KUMBLE||S||R|.25|.6|l95R.9|200|10|
+Courtney Walsh|WALSH||P|x|R|.08|.45|f142R.89|500|11|`,
+FAB83: `Gordon Greenidge|GREENIDGE||B|x|R|.88|1.06||500|1|
+Desmond Haynes|HAYNES||B|x|R|.87|.96||500|1|
+Martin Crowe|CROWE||B|x|R|.91|.96||001|3|
+David Gower|GOWER||B||L|.88|.92||001|3|
+Javed Miandad|MIANDAD||B|x|R|.9|.98|l78R.4|200|4|
+Dilip Vengsarkar|VENGSARKAR||B||R|.86|.9||200|4|
+Allan Border|BORDER||B|x|L|.88|.94|s80L.6|001|5|
+Ian Botham|BOTHAM||A|x|R|.8|1.12|f134R.8|001|6|stand
+Imran Khan|IMRAN||A|xc|R|.78|1.0|f145R.88|200|7|
+Kapil Dev|KAPIL||A|x|R|.76|1.12|f134R.86|210|7|moon
+Jeff Dujon|DUJON||W|x|R|.76|.94||500|8|
+Richard Hadlee|HADLEE||A|x|L|.66|.96|f138R.93|011|8|
+Malcolm Marshall|MARSHALL||P|x|R|.4|.8|f148R.94|500|9|face
+Abdul Qadir|QADIR||S||R|.25|.6|l82R.88|210|10|ghost
+Patrick Patterson|PATTERSON||P||R|.1|.5|f154R.76|500|11|`,
+GLD75: `Sunil Gavaskar|GAVASKAR||B|x|R|.93|.88||200|1|
+Geoffrey Boycott|BOYCOTT||B||R|.9|.76|f115R.45|001|1|
+Zaheer Abbas|ZAHEER||B|x|R|.88|1.0||200|2|
+Viv Richards|RICHARDS||B|x|R|.95|1.16|o80R.56|510|3|moon
+Greg Chappell|CHAPPELL||B|x|R|.93|.96|f122R.6|001|4|
+Clive Lloyd|LLOYD||B|xc|L|.86|1.1|f115R.45|500|5|stand
+Alan Knott|KNOTT||W|x|R|.74|.88||001|7|
+Andy Roberts|ROBERTS||P|x|R|.2|.6|f147R.88|500|8|
+Michael Holding|HOLDING||P|x|R|.25|.7|f150R.9|500|9|leg
+Joel Garner|GARNER||P|x|R|.15|.65|f142R.93|500|10|toe
+Dennis Lillee|LILLEE||P|x|R|.18|.6|f147R.92|011|10|
+Bishan Bedi|BEDI||S||L|.15|.5|s80L.92|210|10|
+Colin Croft|CROFT||P|x|R|.1|.5|f145R.84|500|11|face
+Jeff Thomson|THOMSON||P||R|.12|.6|f160R.76|001|11|face
+Bhagwat Chandrasekhar|CHANDRA||S||R|.05|.4|l95R.84|200|11|`,
+INV48: `Jack Hobbs|HOBBS||B|x|R|.93|.88||001|1|
+Len Hutton|HUTTON||B|x|R|.92|.84||001|1|
+Don Bradman|BRADMAN||B|xc|R|1|1.12||001|3|
+George Headley|HEADLEY||B|x|R|.93|.95||500|4|
+Wally Hammond|HAMMOND||B||R|.92|.98|f125R.62|001|4|
+Everton Weekes|WEEKES||B|x|R|.91|1.02||500|5|
+Garfield Sobers|SOBERS||A|x|L|.94|1.06|f132L.84|500|5|stand
+Keith Miller|MILLER||A|x|R|.78|1.06|f142R.86|001|6|
+Vinoo Mankad|MANKAD||A||R|.76|.9|s82L.86|200|6|
+Godfrey Evans|EVANS||W|x|R|.66|.92||001|7|
+Ray Lindwall|LINDWALL||P|x|R|.5|.85|f145R.9|001|8|
+Fred Trueman|TRUEMAN||P|x|R|.25|.8|f145R.88|000|9|face
+Jim Laker|LAKER||S|x|R|.2|.6|o80R.92|001|10|
+Bill O'Reilly|O'REILLY||S||R|.15|.5|l90R.92|001|11|
+Wes Hall|HALL||P||R|.15|.6|f150R.8|500|11|`
+};
+const LKITS = {
+PPK07: { name: 'Powerplay Kings 2007', short: 'Powerplay Kings', main: '#0d2a4d', dark: '#061629', ink: '#c8ff3d', accent: '#c8ff3d', trim: '#36e0ff', pants: '#0d2a4d', style: 'sash', fan: '#1d4a80', era: '2000 to 2015' },
+PAS92: { name: 'Pastel Warriors 1992', short: 'Pastel Warriors', main: '#86d9cb', dark: '#3c8f88', ink: '#3b2a6e', accent: '#f59ac4', trim: '#9f86ec', pants: '#5cc2b4', style: 'splash', fan: '#8fe0d2', era: 'The 1990s' },
+FAB83: { name: 'Fab Four 1983', short: 'Fab Four', main: '#62b2ec', dark: '#22629c', ink: '#0d2a4d', accent: '#ffd23a', trim: '#e2332f', pants: '#62b2ec', style: 'pyjama', fan: '#6ab8ef', era: 'The 1980s' },
+GLD75: { name: 'Golden Team 1975', short: 'Golden Team', main: '#e9b524', dark: '#7a5310', ink: '#3a2408', accent: '#5a3810', trim: '#fff3cf', pants: '#5a3810', style: 'hoop', fan: '#f0c43a', era: 'The 1970s' },
+INV48: { name: 'Invincibles 1948', short: 'Invincibles', main: '#efe6cc', dark: '#b9a77a', ink: '#5a1020', accent: '#5a1020', trim: '#1d3a6b', pants: '#ebe1c4', style: 'flannel', fan: '#e6dcbf', era: '1969 and before' }
+};
+const LIDS = Object.keys(LKITS);
+addSet(LIDS, LRAW, LKITS, 'leg');
+
 // ratings out of 100: batting from technique and power, bowling from control and (for quicks) pace, overall weighted by role
 const cl = (v, a, b) => Math.max(a, Math.min(b, v));
 for (const pid in PL) { const P = PL[pid], b = P.bowl;
@@ -391,4 +482,4 @@ for (const pid in PL) { const P = PL[pid], b = P.bowl;
   P.bowlR = b ? Math.round(cl(28 + b.acc * 68 + (b.k === 'fast' ? (b.kmh - 136) * .5 : 2), 5, 99)) : 0;
   const main = { B: P.batR, W: P.batR, K: P.batR, P: P.bowlR, S: P.bowlR, A: Math.max(P.batR, P.bowlR) }[P.role], other = { B: P.bowlR, W: P.bowlR, K: P.bowlR, P: P.batR, S: P.batR, A: Math.min(P.batR, P.bowlR) }[P.role];
   P.ovr = Math.round(cl(main + Math.max(0, other - 50) * (P.role === 'A' ? .15 : .08) + (P.role === 'W' ? 2 : 0), 20, 99)); }
-if (typeof module !== 'undefined') module.exports = { PL, TEAMDATA, IDS, NIDS };
+if (typeof module !== 'undefined') module.exports = { PL, TEAMDATA, IDS, NIDS, LIDS };

@@ -55,7 +55,7 @@ function Builder() {
 function bodyGeometry(look, kit, kind) {
   const B = Object.assign(Builder(), { ao: true }), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, v = look.v || 0;
   const mixc = (a, b, k) => { const c1 = new T.Color(a), c2 = new T.Color(b); return '#' + c1.lerp(c2, k).getHexString(); }, skD = mixc(sk, '#3a2418', .28), skL = mixc(sk, '#ffffff', .08);
-  const plainKit = ['ump', 'mick', 'harriet', 'coach', 'cheer'].includes(kind);
+  const plainKit = ['ump', 'mick', 'harriet', 'coach', 'cheer'].includes(kind), plainLegs = plainKit || st === 'flannel';
   const shirt = (x, y, z) => {
     if (kind === 'ump' || kind === 'mick') return M;
     if (kind === 'harriet' || kind === 'coach' || kind === 'cheer') return Math.abs(x) < .045 && z > 0 && y > 1.2 ? (kind === 'cheer' ? kit.accent || '#ffffff' : '#f4f1ea') : M;
@@ -67,6 +67,12 @@ function bodyGeometry(look, kit, kind) {
     if (st === 'sash') return Math.abs(x * .9 + (y - 1.2)) < .075 && z > 0 ? K : sideP ? A : M;
     if (st === 'half') return y > 1.29 ? A : y < 1.06 ? K : M;
     if (st === 'stripe') return Math.abs(x) < .05 && z > 0 && y < 1.37 ? A : sideP ? kit.dark : M;
+    // 1992-style pastel splashes: blotches from a few crossed waves, fixed on the body
+    if (st === 'splash') { const n = Math.sin(x * 31 + y * 17) + Math.sin(y * 23 - z * 19 + 1.7) + Math.sin(z * 27 + x * 11 + 3.1); return n > 1.25 ? A : n < -1.45 ? K : sideP ? kit.dark : M; }
+    // 80s "pyjama" kit: two bands across the chest and shoulders
+    if (st === 'pyjama') return y > 1.3 && y < 1.345 ? A : y > 1.255 && y < 1.285 ? K : sideP ? kit.dark : M;
+    // cricket sweater look: plain body, striped waistband
+    if (st === 'flannel') return y < 1.045 && y > 1.02 ? A : y < 1.065 && y > 1.045 ? K : M;
     return M;
   };
   // pelvis and an athletic torso: narrow waist, broad chest, sloping shoulders into the neck
@@ -93,8 +99,8 @@ function bodyGeometry(look, kit, kind) {
   // legs: thighs, knees, calves, ankles; trouser side stripes
   for (const s of [1, -1]) {
     const U = s > 0 ? 'lt' : 'rt', F = s > 0 ? 'ls' : 'rs', K2 = s > 0 ? 'lk' : 'rk', x = s * .105;
-    B.tube(U, [[.96, .1, .11, s * .094], [.86, .108, .116, x], [.72, .096, .1, x, .004], [.6, .084, .088, x, .006], [.5, .073, .077, x]], 9, (cx, cy, cz) => !plainKit && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 && (cx - x) * s > 0 ? A : PT, { sub: 2 });
-    B.tube(F, [[.53, .074, .078, x], [.44, .079, .084, x, -.012], [.34, .074, .08, x, -.01], [.22, .06, .063, x], [.1, .053, .056, x]], 9, (cx, cy, cz) => !plainKit && cy > .2 && (cx - x) * s > 0 && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 ? A : PT, { sub: 2 });
+    B.tube(U, [[.96, .1, .11, s * .094], [.86, .108, .116, x], [.72, .096, .1, x, .004], [.6, .084, .088, x, .006], [.5, .073, .077, x]], 9, (cx, cy, cz) => !plainLegs && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 && (cx - x) * s > 0 ? A : PT, { sub: 2 });
+    B.tube(F, [[.53, .074, .078, x], [.44, .079, .084, x, -.012], [.34, .074, .08, x, -.01], [.22, .06, .063, x], [.1, .053, .056, x]], 9, (cx, cy, cz) => !plainLegs && cy > .2 && (cx - x) * s > 0 && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 ? A : PT, { sub: 2 });
     { const dark = ['ump', 'mick', 'harriet', 'coach'].includes(kind), up = dark ? '#25262b' : '#fafafa';
       B.tube(K2, [[.12, .052, .062, x, 0], [.09, .06, .1, x, .025], [.062, .066, .136, x, .042], [.038, .068, .152, x, .05], [.024, .071, .157, x, .05], [.008, .07, .153, x, .05], [0, .064, .146, x, .05]], 10,
         (cx, cy, cz) => cy < .016 ? '#2f3239' : cy < .026 ? (dark ? '#3a3b40' : '#e2e2dc') : Math.abs(cy - .05) < .012 && Math.abs(cx - x) > .045 ? (dark ? up : K) : cz > .15 && cy < .05 ? (dark ? '#30313a' : '#ececea') : up, { sub: 2 }); }
