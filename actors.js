@@ -9,12 +9,12 @@ const IX = Object.fromEntries(BONES.map((b, i) => [b[0], i])), N = BONES.length;
 // ---------- geometry ----------
 let SEGK = 1.5;
 function Builder() {
-  let part = 0; const pid = [], pos = [], nor = [], col = [], si = [], sw = [], a = new V3(), b = new V3(), c = new V3(), n = new V3(), cc = new T.Color();
-  const tri = (p, q, r, color, bone) => { a.set(...p); b.set(...q); c.set(...r); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); cc.set(color); for (const v of [p, q, r]) { pid.push(part); pos.push(...v); nor.push(n.x, n.y, n.z); col.push(cc.r, cc.g, cc.b); si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); } };
+  let part = 0, noline = false; const nl = [], pid = [], pos = [], nor = [], col = [], si = [], sw = [], a = new V3(), b = new V3(), c = new V3(), n = new V3(), cc = new T.Color();
+  const tri = (p, q, r, color, bone) => { a.set(...p); b.set(...q); c.set(...r); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); cc.set(color); for (const v of [p, q, r]) { pid.push(part); nl.push(noline ? 1 : 0); pos.push(...v); nor.push(n.x, n.y, n.z); col.push(cc.r, cc.g, cc.b); si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); } };
   const self = {
     // rings: [y, rx, rz, cx, cz]; colour may be a function of the face centre (return null to leave it open)
-    tube(bone, rings, seg, color, { cap = 3, rot = 0, sub = 1, flat = false } = {}) {
-      part = flat ? 0 : part + 1; seg = Math.max(seg, Math.round(seg * SEGK)); rot = rot * Math.round(seg) / Math.round(seg);
+    tube(bone, rings, seg, color, { cap = 3, rot = 0, sub = 1, flat = false, line = true } = {}) {
+      part = flat ? 0 : part + 1; noline = !line; seg = Math.max(seg, Math.round(seg * SEGK)); rot = rot * Math.round(seg) / Math.round(seg);
       // smooth extra rings between the given ones (Catmull-Rom on every ring value)
       for (let k = 1; k < sub; k++) { const out = []; for (let i = 0; i < rings.length; i++) { out.push(rings[i]); if (i < rings.length - 1) { const a = rings[Math.max(0, i - 1)], b = rings[i], c = rings[i + 1], d = rings[Math.min(rings.length - 1, i + 2)], cr = (q, j) => { const x0 = a[j] || 0, x1 = b[j] || 0, x2 = c[j] || 0, x3 = d[j] || 0; return .5 * (2 * x1 + (x2 - x0) * q + (2 * x0 - 5 * x1 + 4 * x2 - x3) * q * q + (3 * x1 - x0 - 3 * x2 + x3) * q * q * q); }; out.push([0, 1, 2, 3, 4].map(j => j === 0 ? (b[0] + c[0]) / 2 : Math.max(j < 3 ? .002 : -9, cr(.5, j)))); } } rings = out; }
       const bi = IX[bone], R = rings.map(([y, rx, rz, cx = 0, cz = 0]) => Array.from({ length: seg }, (_, j) => { const t = (j + rot) / seg * PI * 2; return [cx + Math.sin(t) * rx, y, cz + Math.cos(t) * rz]; }));
@@ -24,74 +24,130 @@ function Builder() {
       return self;
     },
     box(bone, x, y, z, w, h, d, color, taper = 1) {
-      part = 0; const bi = IX[bone], p = []; for (const sy of [0, 1]) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push([x + sx * w / 2 * (sy ? taper : 1), y + (sy - .5) * h, z + sz * d / 2 * (sy ? taper : 1)]);
+      part = 0; noline = false; const bi = IX[bone], p = []; for (const sy of [0, 1]) for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push([x + sx * w / 2 * (sy ? taper : 1), y + (sy - .5) * h, z + sz * d / 2 * (sy ? taper : 1)]);
       const f = (i, j, k, l) => { tri(p[i], p[j], p[k], color, bi); tri(p[i], p[k], p[l], color, bi); }; f(0, 1, 2, 3); f(7, 6, 5, 4); f(0, 4, 5, 1); f(1, 5, 6, 2); f(2, 6, 7, 3); f(3, 7, 4, 0); return self;
     },
     // average normals across faces of the same tube, so curved parts shade smoothly
     smooth() { const map = new Map(), q = v => Math.round(v * 2000); for (let i = 0; i < pid.length; i++) { if (!pid[i]) continue; const k = pid[i] + ',' + q(pos[i * 3]) + ',' + q(pos[i * 3 + 1]) + ',' + q(pos[i * 3 + 2]); let e = map.get(k); if (!e) map.set(k, e = [0, 0, 0, []]); e[0] += nor[i * 3]; e[1] += nor[i * 3 + 1]; e[2] += nor[i * 3 + 2]; e[3].push(i); }
       for (const [x, y, z, l] of map.values()) { const n = Math.hypot(x, y, z) || 1; for (const i of l) { nor[i * 3] = x / n; nor[i * 3 + 1] = y / n; nor[i * 3 + 2] = z / n; } } return self; },
-    done() { self.smooth(); if (self.ao) for (let i = 0; i < pos.length; i += 3) { const x = Math.abs(pos[i]), y = pos[i + 1], z = pos[i + 2]; let k = 1;
+    done() { self.smooth();
+      { const RAD = { spine: .08, head: .06, la: .1, ra: .1, lf: .07, rf: .07, lt: .1, rt: .1, ls: .07, rs: .07, lk: .045, rk: .045 }, kids = BONES.map((_, i) => BONES.map((b, j) => b[1] === i ? j : -1).filter(j => j >= 0));
+        for (let v = 0; v < si.length / 4; v++) { const b = si[v * 4], P = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], dist = j => Math.hypot(P[0] - BONES[j][2], P[1] - BONES[j][3], P[2] - BONES[j][4]); let best = 0, to = -1;
+          if (BONES[b][1] >= 0 && RAD[BONES[b][0]]) { const r = RAD[BONES[b][0]], d = dist(b); if (d < r) { const w = .5 * (1 - d / r); if (w > best) { best = w; to = BONES[b][1]; } } }
+          for (const c of kids[b]) { const r = RAD[BONES[c][0]]; if (!r) continue; const d = dist(c); if (d < r) { const w = .5 * (1 - d / r); if (w > best) { best = w; to = c; } } }
+          if (to >= 0) { si[v * 4 + 1] = to; sw[v * 4] = 1 - best; sw[v * 4 + 1] = best; } } }
+      if (self.ao) for (let i = 0; i < pos.length; i += 3) { const x = Math.abs(pos[i]), y = pos[i + 1], z = pos[i + 2]; let k = 1;
         k *= .8 + .2 * Math.min(1, y / .5);                                             // legs darken toward the grass
         if (x < .13 && y > .74 && y < 1.0) k *= .82 + .18 * Math.min(1, x / .13);         // between the legs
         if (x > .15 && x < .26 && y > 1.18 && y < 1.42) k *= .84;                       // under the arms
         if (y > 1.5 && y < 1.6 && z > -.02 && x < .09) k *= .8;                          // under the chin
+        if (Math.abs(y - 1.0) < .02 && x < .17) k *= .86;                               // belt shadow
+        if (x > .2 && x < .31 && Math.abs(y - 1.14) < .025) k *= .88;                    // elbow crease
+        if (x < .2 && Math.abs(y - .5) < .02 && z < 0) k *= .85;                         // back of the knee
         col[i] *= k; col[i + 1] *= k; col[i + 2] *= k; }
-      const mk = keep => { const idx = []; for (let t = 0; t < pid.length; t += 3) if (keep(pid[t])) idx.push(t, t + 1, t + 2); const P = (a, n) => idx.flatMap(i => a.slice(i * n, i * n + n)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P(pos, 3), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P(nor, 3), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P(col, 3), 3)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(P(si, 4), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(P(sw, 4), 4)); return g; };
-      const g = mk(() => true); g.userData.line = mk(p => p > 0); return g; }
+      const mk = keep => { const idx = []; for (let t = 0; t < pid.length; t += 3) if (keep(pid[t], t)) idx.push(t, t + 1, t + 2); const P = (a, n) => idx.flatMap(i => a.slice(i * n, i * n + n)), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P(pos, 3), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(P(nor, 3), 3)); g.setAttribute('color', new T.Float32BufferAttribute(P(col, 3), 3)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(P(si, 4), 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(P(sw, 4), 4)); return g; };
+      const g = mk(() => true); g.userData.line = mk((p, t) => p > 0 && !nl[t]); return g; }
   };
   return self;
 }
-// kind: field | bowl | keep | bat | ump
+// kind: field | bowl | keep | bat | ump (plus the commentators, coach and cheerleaders)
+// look.v picks a hairstyle and beard style, so a team isn't eleven copies of one face
 function bodyGeometry(look, kit, kind) {
-  const B = Object.assign(Builder(), { ao: true }), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, csk = kit.id === 'CSK';
+  const B = Object.assign(Builder(), { ao: true }), sk = SKIN[look.skin], hair = look.hair ? '#6b4526' : look.grey ? '#4a4643' : '#1a1310', M = kit.main, A = kit.accent, K = kit.trim, PT = kit.pants, st = kit.style, v = look.v || 0;
+  const mixc = (a, b, k) => { const c1 = new T.Color(a), c2 = new T.Color(b); return '#' + c1.lerp(c2, k).getHexString(); }, skD = mixc(sk, '#3a2418', .28), skL = mixc(sk, '#ffffff', .08);
+  const plainKit = ['ump', 'mick', 'harriet', 'coach', 'cheer'].includes(kind);
   const shirt = (x, y, z) => {
     if (kind === 'ump' || kind === 'mick') return M;
     if (kind === 'harriet' || kind === 'coach' || kind === 'cheer') return Math.abs(x) < .045 && z > 0 && y > 1.2 ? (kind === 'cheer' ? kit.accent || '#ffffff' : '#f4f1ea') : M;
-    if (y > 1.455) return K;
-    const sideP = Math.abs(x) > .15 && y < 1.33;
+    if (y > 1.455) return K;                                                        // collar
+    if (z > .05 && y > 1.37 && Math.abs(x) < (y - 1.37) * .62) return K;             // v-neck placket
+    const ang = Math.abs(Math.atan2(x, z)), sideP = ang > 1.2 && ang < 1.95 && y < 1.33 && y > 1.0;
     if (st === 'side') return sideP ? A : y < 1.06 ? K : M;
-    if (st === 'hoop') return sideP ? kit.dark : y > 1.12 && y < 1.24 && z > 0 ? A : M;
+    if (st === 'hoop') return sideP ? kit.dark : y > 1.13 && y < 1.23 && z > 0 ? A : M;
     if (st === 'sash') return Math.abs(x * .9 + (y - 1.2)) < .075 && z > 0 ? K : sideP ? A : M;
-    if (st === 'half') return y > 1.28 ? A : y < 1.06 ? K : M;
-    if (st === 'stripe') return Math.abs(x) < .06 && z > 0 ? A : sideP ? kit.dark : M;
+    if (st === 'half') return y > 1.29 ? A : y < 1.06 ? K : M;
+    if (st === 'stripe') return Math.abs(x) < .05 && z > 0 && y < 1.37 ? A : sideP ? kit.dark : M;
     return M;
   };
-  // pelvis, torso
-  B.tube('hips', [[.82, .15, .11], [.9, .175, .125], [1.0, .172, .12], [1.04, .165, .115]], 10, PT);
-  B.tube('spine', [[.97, .172, .122], [1.1, .178, .128], [1.18, .188, .13], [1.28, .212, .135], [1.38, .238, .135], [1.45, .205, .115], [1.49, .085, .08]], 12, shirt, { sub: 2 });
-  // arms
+  // pelvis and an athletic torso: narrow waist, broad chest, sloping shoulders into the neck
+  B.tube('hips', [[.8, .148, .108], [.88, .17, .122], [.96, .168, .12], [1.02, .16, .114]], 11, PT);
+  B.tube('spine', [[.97, .164, .118], [1.06, .156, .113], [1.15, .168, .12, 0, .004], [1.24, .196, .13, 0, .012], [1.32, .222, .134, 0, .014], [1.39, .236, .128, 0, .008], [1.44, .2, .112, 0, -.004], [1.475, .13, .088, 0, -.006], [1.5, .072, .066]], 13, shirt, { sub: 2 });
+  B.tube('hips', [[.982, .174, .128], [1.0, .176, .13]], 13, kind === 'ump' || plainKit ? PT : '#1c1d22');    // belt line
+  // arms: rounded shoulder caps, sleeves with trim, biceps, elbow, forearm, wrist, hands
   for (const s of [1, -1]) {
-    const U = s > 0 ? 'la' : 'ra', F = s > 0 ? 'lf' : 'rf', x = s * .255;
-    B.tube(U, [[1.47, .05, .06, s * .235], [1.42, .078, .078, x], [1.3, .075, .075, x], [1.265, .078, .078, x]], 8, M); B.tube(U, [[1.268, .079, .079, x], [1.235, .079, .079, x]], 8, K);
-    B.tube(U, [[1.25, .052, .052, x], [1.12, .048, .048, x]], 7, sk);
-    B.tube(F, [[1.17, .05, .05, x], [1.08, .052, .052, x], [.95, .037, .037, x]], 7, sk);
-    if (kind === 'bat') { B.tube(F, [[1.02, .06, .06, x], [.94, .062, .062, x]], 8, K); B.tube(F, [[.95, .066, .07, x], [.89, .078, .085, x], [.82, .06, .07, x]], 7, '#f5f5f2'); }
-    else if (kind === 'keep') B.tube(F, [[.99, .062, .062, x], [.92, .09, .07, x], [.8, .105, .06, x], [.74, .07, .045, x]], 8, K);
-    else { B.tube(F, [[.96, .035, .038, x], [.93, .045, .056, x], [.88, .047, .058, x], [.82, .036, .045, x], [.8, .02, .025, x]], 7, sk, { sub: 2 }); B.box(F, x - s * .045, .9, .03, .022, .055, .024, sk, .8); }
+    const U = s > 0 ? 'la' : 'ra', F = s > 0 ? 'lf' : 'rf', x = s * .252;
+    B.tube(U, [[1.49, .03, .04, s * .228], [1.47, .066, .072, s * .238], [1.43, .088, .088, x], [1.37, .086, .084, x], [1.3, .078, .077, x], [1.262, .077, .076, x]], 9, M);
+    B.tube(U, [[1.266, .079, .078, x], [1.236, .079, .078, x]], 9, K);
+    B.tube(U, [[1.26, .056, .056, x], [1.2, .057, .058, x, .004], [1.13, .047, .048, x]], 8, sk);
+    B.tube(F, [[1.17, .049, .05, x], [1.1, .055, .057, x, .006], [1.03, .048, .048, x, .004], [.965, .036, .037, x]], 8, sk);
+    if (kind === 'bat') {   // batting gloves: cuff, padded back in team colour, finger rolls
+      B.tube(F, [[1.02, .058, .058, x], [.94, .061, .061, x]], 9, K);
+      B.tube(F, [[.95, .066, .07, x], [.915, .076, .082, x], [.885, .08, .087, x], [.855, .077, .083, x], [.825, .066, .074, x], [.8, .045, .05, x]], 9, (cx, cy, cz) => cz - 0 < -.01 && cy > .89 ? kit.main : Math.abs(cy - .87) < .007 || Math.abs(cy - .84) < .007 ? '#d6d6d0' : '#f5f5f2', { sub: 2 });
+      B.box(F, x - s * .06, .9, .04, .03, .05, .03, '#f0f0ec', .8);
+    } else if (kind === 'keep') { B.tube(F, [[.99, .062, .062, x], [.92, .09, .07, x], [.8, .105, .06, x], [.74, .07, .045, x]], 9, K, { sub: 2 }); B.tube(F, [[.86, .1, .052, x, .02], [.8, .098, .046, x, .02]], 9, kit.dark || '#333'); }
+    else {   // a hand: palm and fingers as one rounded shape, with a thumb
+      B.tube(F, [[.968, .034, .036, x], [.94, .042, .052, x, .004], [.9, .046, .058, x, .006], [.865, .043, .054, x, .008], [.83, .036, .046, x, .01], [.808, .022, .03, x, .01], [.8, .008, .012, x, .01]], 8, (cx, cy, cz) => cz > .03 && cy < .865 && cy > .83 ? skD : sk, { sub: 2 });
+      B.tube(F, [[.93, .015, .015, x - s * .042, .03], [.9, .016, .016, x - s * .05, .038], [.875, .013, .013, x - s * .052, .046], [.865, .006, .006, x - s * .052, .048]], 6, sk, { line: false });
+    }
   }
-  // legs
+  // legs: thighs, knees, calves, ankles; trouser side stripes
   for (const s of [1, -1]) {
     const U = s > 0 ? 'lt' : 'rt', F = s > 0 ? 'ls' : 'rs', K2 = s > 0 ? 'lk' : 'rk', x = s * .105;
-    B.tube(U, [[.95, .1, .11, s * .095], [.8, .105, .112, x], [.62, .088, .092, x], [.48, .072, .076, x]], 8, (cx, cy, cz) => kind !== 'ump' && cx * s > .17 ? (csk ? A : A) : PT);
-    B.tube(F, [[.53, .074, .078, x], [.38, .078, .082, x, -.01], [.2, .062, .066, x], [.08, .058, .062, x]], 8, PT);
-    { const up = ['ump', 'mick', 'harriet', 'coach'].includes(kind) ? '#25262b' : '#fafafa'; B.tube(K2, [[.11, .052, .07, x, 0], [.085, .06, .11, x, .03], [.055, .066, .14, x, .045], [.03, .068, .152, x, .05], [.022, .07, .155, x, .05], [0, .066, .148, x, .05]], 9, (cx, cy) => cy < .024 ? '#3a3d45' : Math.abs(cy - .05) < .014 && Math.abs(cx - x) > .045 ? (up === '#25262b' ? up : K) : up, { sub: 2 }); }
-    if (kind === 'bat' || kind === 'keep') { const top = kind === 'bat' ? .66 : .56;
-      B.tube(F, [[.07, .085, .1, x, .025], [.25, .098, .108, x, .03], [.46, .104, .112, x, .035], [.56, .106, .115, x, .04], [top, .09, .1, x, .045]], 9, (cx, cy, cz) => cz < -.035 ? null : Math.abs(cy - .51) < .05 ? K : '#f7f7f4', { cap: 2 }); for (const y of [.18, .36, .5]) B.box(F, x, y, -.01, .2, .03, .15, kit.dark || '#444'); }
+    B.tube(U, [[.96, .1, .11, s * .094], [.86, .108, .116, x], [.72, .096, .1, x, .004], [.6, .084, .088, x, .006], [.5, .073, .077, x]], 9, (cx, cy, cz) => !plainKit && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 && (cx - x) * s > 0 ? A : PT, { sub: 2 });
+    B.tube(F, [[.53, .074, .078, x], [.44, .079, .084, x, -.012], [.34, .074, .08, x, -.01], [.22, .06, .063, x], [.1, .053, .056, x]], 9, (cx, cy, cz) => !plainKit && cy > .2 && (cx - x) * s > 0 && Math.abs(Math.atan2((cx - x) * s, cz)) > 1.3 && Math.abs(Math.atan2((cx - x) * s, cz)) < 1.85 ? A : PT, { sub: 2 });
+    { const dark = ['ump', 'mick', 'harriet', 'coach'].includes(kind), up = dark ? '#25262b' : '#fafafa';
+      B.tube(K2, [[.12, .052, .062, x, 0], [.09, .06, .1, x, .025], [.062, .066, .136, x, .042], [.038, .068, .152, x, .05], [.024, .071, .157, x, .05], [.008, .07, .153, x, .05], [0, .064, .146, x, .05]], 10,
+        (cx, cy, cz) => cy < .016 ? '#2f3239' : cy < .026 ? (dark ? '#3a3b40' : '#e2e2dc') : Math.abs(cy - .05) < .012 && Math.abs(cx - x) > .045 ? (dark ? up : K) : cz > .15 && cy < .05 ? (dark ? '#30313a' : '#ececea') : up, { sub: 2 }); }
+    if (kind === 'bat' || kind === 'keep') {   // pads: vertical ribs, a knee roll, side wing, straps
+      const top = kind === 'bat' ? .68 : .58, rib = (cx, cz) => Math.floor((Math.atan2(cx - x, cz - .03) + 4) * 4.2) % 2;
+      B.tube(F, [[.07, .086, .1, x, .025], [.16, .095, .106, x, .03], [.28, .1, .11, x, .032], [.42, .104, .112, x, .035], [.48, .108, .118, x, .038], [.52, .118, .13, x, .045], [.56, .112, .124, x, .045], [.6, .1, .11, x, .045], [top, .086, .096, x, .045]], 11,
+        (cx, cy, cz) => cz < -.03 ? null : cy > .47 && cy < .57 ? K : rib(cx, cz) ? '#f7f7f4' : '#e6e6e0', { cap: 2, sub: 2 });
+      for (const y of [.16, .34, .54]) B.box(F, x, y, -.012, .21, .028, .16, kit.dark || '#444');
+    }
   }
-  // head
-  B.tube('head', [[1.44, .062, .062], [1.56, .06, .06, 0, .01]], 8, sk);
-  const hs = 1.13, hy = y => 1.545 + (y - 1.53) * hs, face = (x, y, z) => { const yy = (y - 1.545) / hs + 1.53; if (yy > 1.755) return hair; if (z < -.005 && yy > 1.6) return hair; if (look.beard && yy < 1.632 && z > -.06) return z > .085 && yy > 1.605 && Math.abs(x) < .05 ? sk : hair; return sk; };
-  B.tube('head', [[1.53, .05, .06, 0, .035], [1.555, .08, .09, 0, .022], [1.6, .1, .112, 0, .012], [1.64, .108, .12], [1.7, .112, .125], [1.765, .108, .122], [1.81, .086, .1], [1.835, .04, .05]].map(r => [hy(r[0]), r[1] * hs, r[2] * hs, 0, (r[4] || 0) * hs]), 12, face, { rot: .5, sub: 3 });
-  for (const s of [1, -1]) { B.box('head', s * .046, hy(1.69), .126, .032, .02, .02, '#fff'); B.box('head', s * .044, hy(1.69), .134, .016, .02, .014, '#15100e'); B.box('head', s * .046, hy(1.716), .128, .046, .011, .018, hair); B.box('head', s * .126, hy(1.67), 0, .02, .05, .04, sk); }
-  B.box('head', 0, hy(1.662), .142, .03, .045, .03, sk, .7); B.box('head', 0, hy(1.61), .124, .05, .012, .02, look.beard ? '#8e4a3c' : '#9c5a48');
-  if (kind === 'bat') {
+  // head and face
+  B.tube('head', [[1.44, .063, .063], [1.5, .066, .064, 0, .004], [1.56, .062, .062, 0, .01]], 9, sk);
+  const hs = 1.13, hy = y => 1.545 + (y - 1.53) * hs, beard = look.beard ? ['full', 'stubble', 'goatee'][v % 3] : (v % 7 === 3 ? 'stache' : ''), bcol = beard === 'stubble' ? mixc(sk, hair, .55) : hair;
+  const face = (x, y, z) => { const yy = (y - 1.545) / hs + 1.53;
+    if (yy > (v % 4 === 3 ? 1.79 : 1.755)) return hair; if (z < -.005 && yy > 1.6) return v % 4 === 3 && yy < 1.72 ? mixc(sk, hair, .45) : hair;
+    if (beard === 'full' || beard === 'stubble') { if (yy < 1.632 && z > -.06) return z > .085 && yy > 1.605 && Math.abs(x) < .05 ? sk : bcol; }
+    if (beard === 'goatee' && yy < 1.625 && z > .07 && Math.abs(x) < .045) return hair;
+    return sk; };
+  B.tube('head', [[1.53, .05, .06, 0, .035], [1.555, .08, .09, 0, .022], [1.6, .1, .112, 0, .012], [1.64, .108, .12], [1.7, .112, .125], [1.765, .108, .122], [1.81, .086, .1], [1.835, .04, .05]].map(r => [hy(r[0]), r[1] * hs, r[2] * hs, 0, (r[4] || 0) * hs]), 13, face, { rot: .5, sub: 2 });
+  // rounded eyes with lids, brows, ears, a proper nose and lips
+  for (const s of [1, -1]) {
+    const ex = s * .046, ey = hy(1.69);
+    B.tube('head', [[ey - .012, .005, .003, ex, .122], [ey - .006, .018, .008, ex, .125], [ey + .004, .019, .009, ex, .126], [ey + .012, .007, .004, ex, .124]], 8, '#f7f4ee', { line: false });
+    B.tube('head', [[ey - .008, .002, .002, ex - s * .002, .131], [ey - .003, .008, .005, ex - s * .002, .132], [ey + .005, .008, .005, ex - s * .002, .132], [ey + .009, .002, .002, ex - s * .002, .131]], 7, '#2a1a12', { line: false });
+    B.box('head', ex, ey + .013, .128, .036, .006, .012, skD);                 // upper lid crease
+    B.box('head', ex + s * .002, hy(1.722), .128, .05, .011, .02, hair, .8);    // brow
+    B.tube('head', [[hy(1.64), .006, .01, s * .127, -.004], [hy(1.665), .013, .024, s * .132, -.002], [hy(1.7), .014, .026, s * .132, 0], [hy(1.72), .006, .014, s * .128, 0]], 7, sk, { sub: 2, line: false });
+  }
+  B.tube('head', [[hy(1.69), .009, .008, 0, .13], [hy(1.668), .014, .015, 0, .139], [hy(1.65), .021, .02, 0, .142], [hy(1.641), .017, .014, 0, .136]], 8, skL, { sub: 2, line: false });
+  B.box('head', 0, hy(1.616), .134, .052, .008, .016, beard === 'full' ? '#5a2e26' : '#8e4a3c');
+  B.box('head', 0, hy(1.606), .131, .04, .008, .014, beard === 'full' ? '#6a362c' : '#a5604c');
+  if (beard === 'stache') B.box('head', 0, hy(1.628), .133, .06, .01, .016, hair);
+  // hairstyles for bare heads: 0 crop, 1 quiff, 2 longer at the back, 3 short fade
+  const bare = !['bat', 'ump', 'mick', 'harriet', 'cheer', 'field', 'keep'].includes(kind) || kind === 'coach';
+  if (bare && v % 4 === 1) B.tube('head', [[hy(1.75), .118, .13, 0, .006], [hy(1.8), .118, .134, 0, .02], [hy(1.85), .09, .11, 0, .035], [hy(1.875), .04, .05, 0, .04]], 12, hair, { sub: 2 });
+  if (bare && v % 4 === 2) B.tube('head', [[hy(1.6), .108, .1, 0, -.035], [hy(1.7), .126, .13, 0, -.012], [hy(1.79), .124, .13, 0, .0], [hy(1.85), .08, .09], [hy(1.87), .03, .03]], 12, (x, y, z) => z > .04 && y < hy(1.77) ? null : hair, { sub: 2, cap: 2 });
+  if (kind === 'bat') {   // helmet: shell, peak, badge, curved grille, neck guard
     const hc = kit.dark, hm = kit.main;
-    B.tube('head', [[1.6, .132, .138], [1.7, .146, .158], [1.79, .145, .158], [1.87, .115, .13], [1.915, .05, .06]].map(r => [hy(r[0]) - .01, r[1] * 1.04, r[2] * 1.04]), 12, (x, y, z) => y < hy(1.74) && z > .03 ? null : hm, { cap: 2, rot: .5, sub: 2 });
-    B.box('head', 0, hy(1.755), .165, .24, .02, .13, hc); for (const y of [1.6, 1.64, 1.68]) B.box('head', 0, hy(y), .172, .2, .009, .012, '#c9ced8'); for (const s of [1, -1]) { B.box('head', s * .1, hy(1.64), .172, .01, .1, .012, '#c9ced8'); B.box('head', s * .128, hy(1.64), .11, .012, .1, .1, hc); }
+    B.tube('head', [[1.6, .132, .138], [1.7, .146, .158], [1.79, .145, .158], [1.87, .115, .13], [1.915, .05, .06]].map(r => [hy(r[0]) - .01, r[1] * 1.04, r[2] * 1.04]), 14, (x, y, z) => y < hy(1.74) && z > .03 ? null : hm, { cap: 2, rot: .5, sub: 2 });
+    B.box('head', 0, hy(1.752), .168, .25, .02, .13, hc); B.box('head', 0, hy(1.758), .232, .2, .014, .03, hc);
+    B.box('head', 0, hy(1.82), .15, .05, .045, .02, kit.accent || K);
+    for (const y of [1.58, 1.62, 1.66, 1.7]) B.tube('head', [[hy(y) - .004, .158, .182], [hy(y) + .004, .158, .182]], 16, (x, yy, z) => z > .1 ? '#c9ced8' : null, { cap: 0 });
+    for (const s of [1, -1]) { B.box('head', s * .07, hy(1.64), .17, .009, .13, .01, '#c9ced8'); B.box('head', s * .132, hy(1.64), .1, .014, .11, .11, hc); }
+    B.box('head', 0, hy(1.56), -.14, .17, .07, .02, hc, .9);
   } else if (kind === 'mick') { B.tube('head', [[1.74, .25, .26], [1.752, .245, .255]].map(r => [hy(r[0]), r[1], r[2]]), 14, '#8a6a42'); B.tube('head', [[1.745, .13, .143], [1.82, .125, .136], [1.875, .11, .118], [1.885, .05, .05]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#9c7a4e'); B.tube('head', [[1.752, .134, .146], [1.772, .134, .146]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#3a2a1a');
   } else if (kind === 'harriet' || kind === 'cheer') { B.tube('head', [[1.66, .125, .13, 0, -.02], [1.74, .128, .134, 0, -.012], [1.8, .11, .118], [1.845, .06, .07]].map(r => [hy(r[0]), r[1], r[2]]), 12, (x, y, z) => z > .06 && y < hy(1.78) ? null : hair, { sub: 2 }); B.box('head', 0, hy(1.56), -.075, .22, .26, .07, hair, .9); for (const s of [1, -1]) B.box('head', s * .112, hy(1.6), .0, .035, .2, .1, hair, .85);
-  } else if (kind === 'ump') { B.tube('head', [[1.745, .21, .22], [1.755, .2, .21]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#f2efe6'); B.tube('head', [[1.75, .13, .142], [1.83, .118, .13], [1.87, .07, .08]].map(r => [hy(r[0]), r[1], r[2]]), 10, '#f7f4ea'); }
-  else if (kind !== 'bowl') { const cc = kit.main; B.tube('head', [[1.725, .13, .143], [1.79, .13, .143], [1.845, .095, .11], [1.865, .03, .03]].map(r => [hy(r[0]), r[1], r[2]]), 10, cc, { sub: 2 }); B.box('head', 0, hy(1.735), .195, .17, .018, .14, K); }
+  } else if (kind === 'ump') { B.tube('head', [[1.745, .21, .22], [1.755, .2, .21]].map(r => [hy(r[0]), r[1], r[2]]), 14, '#f2efe6'); B.tube('head', [[1.75, .13, .142], [1.83, .118, .13], [1.87, .07, .08]].map(r => [hy(r[0]), r[1], r[2]]), 12, '#f7f4ea'); }
+  else if (kind !== 'bowl' && kind !== 'coach') {   // cap: six panels with seams, a button and a rounded peak
+    const cc = kit.main, seam = mixc(cc, '#000000', .25);
+    B.tube('head', [[1.722, .131, .144], [1.78, .131, .144], [1.83, .108, .12], [1.858, .06, .07], [1.868, .015, .015]].map(r => [hy(r[0]), r[1], r[2]]), 14, (x, y, z) => { const a = (Math.atan2(x, z) + PI) / (PI / 3); return y > hy(1.74) && Math.abs(a - Math.round(a)) < .06 ? seam : cc; }, { sub: 2 });
+    B.box('head', 0, hy(1.872), 0, .022, .012, .022, seam);
+    B.box('head', 0, hy(1.733), .19, .15, .016, .14, K); for (const s of [1, -1]) B.box('head', s * .088, hy(1.735), .165, .05, .016, .09, K);
+  }
   return B.done();
 }
 function batGeometry(kit) {
@@ -128,20 +184,22 @@ class Actor {
     this.p = p; this.kit = kit; this.kind = kind; const root = this.root = new T.Group();
     this.b = BONES.map(([n]) => { const b = new T.Bone(); b.name = n; return b; });
     BONES.forEach(([n, par, x, y, z], i) => { const b = this.b[i]; if (par < 0) b.position.set(x, y, z); else { const P = BONES[par]; b.position.set(x - P[2], y - P[3], z - P[4]); this.b[par].add(b); } });
-    const geo = bodyGeometry(p.look, kit, kind); this.mesh = new T.SkinnedMesh(geo, lam); this.mesh.frustumCulled = false; this.mesh.add(this.b[0]); root.add(this.mesh); this.mesh.updateMatrixWorld(true); const skel = new T.Skeleton(this.b); this.mesh.bind(skel);
+    let hv = 0; for (const ch of (p.n || '') + (p.s || '')) hv = (hv * 31 + ch.charCodeAt(0)) % 9973; if (!p.n && !p.s) hv = Math.floor(Math.random() * 9973);
+    const geo = bodyGeometry(Object.assign({}, p.look, { v: hv }), kit, kind); this.mesh = new T.SkinnedMesh(geo, lam); this.mesh.frustumCulled = false; this.mesh.add(this.b[0]); root.add(this.mesh); this.mesh.updateMatrixWorld(true); const skel = new T.Skeleton(this.b); this.mesh.bind(skel);
     { const o = new T.SkinnedMesh(geo.userData.line, lineMat); o.frustumCulled = false; o.bind(skel, this.mesh.bindMatrix); root.add(o); this.line = o; }
     { const b = new T.Mesh(BLOBG, BLOB); b.rotation.x = -PI / 2; b.position.y = .014; b.renderOrder = 1; root.add(b); this.blob = b; }
     this.sh = SH.map(m => { const s = new T.SkinnedMesh(geo, m); s.frustumCulled = false; s.renderOrder = 1; s.bind(skel, this.mesh.bindMatrix); root.add(s); return s; });
     this.rest = this.b.map(b => b.position.clone()); this.tq = this.b.map(() => new Q()); this.eu = new Float32Array(N * 3); this.hip = new V3(0, .95, 0); this.ht = new V3(0, .95, 0);
-    if (kind !== 'ump') { const tx = nameTexture(p, kit), pl = new T.Mesh(new T.PlaneGeometry(.36, .27), new T.MeshLambertMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pl.position.set(0, .29, -.139); pl.rotation.y = PI; this.b[1].add(pl); this.tag = pl; }
+    if (kind !== 'ump') { const tx = nameTexture(p, kit), pl = new T.Mesh(new T.PlaneGeometry(.36, .27), new T.MeshLambertMaterial({ map: tx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); pl.position.set(0, .29, -.124); pl.rotation.y = PI; this.b[1].add(pl); this.tag = pl;
+      if (p.num && !['mick', 'harriet', 'coach', 'cheer'].includes(kind)) { const ct = World.tex(64, 64, (x, W, H) => { x.clearRect(0, 0, W, H); x.fillStyle = kit.ink; x.textAlign = 'center'; x.font = '800 50px "Saira Condensed",Arial Narrow,sans-serif'; x.fillText(p.num, W / 2, 50); }), cp = new T.Mesh(new T.PlaneGeometry(.075, .075), new T.MeshLambertMaterial({ map: ct, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); cp.position.set(-.085, .31, .151); cp.rotation.x = -.12; this.b[1].add(cp); this.chest = cp; } }
     if (kind === 'bat') { this.bat = new T.Mesh(batGeometry(kit), lamStatic); root.add(this.bat); this.grip = new V3(0, 1, .3); this.bq = new Q(); }
     this.name = 'stand'; this.t = 0; this.ph = Math.random() * 6; this.k = 16; this.side = 1; this.dirY = 0; this.faceY = 0;
   }
   // left-handers are the same model mirrored
-  mirror(on) { this.side = on ? -1 : 1; this.root.scale.x = on ? -1 : 1; if (this.tag) this.tag.scale.x = on ? -1 : 1; return this; }
+  mirror(on) { this.side = on ? -1 : 1; this.root.scale.x = on ? -1 : 1; if (this.tag) this.tag.scale.x = on ? -1 : 1; if (this.chest) this.chest.scale.x = on ? -1 : 1; return this; }
   at(x, z, ry) { this.root.position.set(x, 0, z); if (ry !== undefined) { this.root.rotation.y = ry; this.faceY = ry; } return this; }
   play(name, o) { if (this.name !== name || o) { this.name = name; this.t = 0; Object.assign(this, o || {}); } return this; }
-  dispose() { this.root.parent && this.root.parent.remove(this.root); this.mesh.geometry.dispose(); this.line && this.line.geometry.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } this.mesh.skeleton.dispose(); }
+  dispose() { this.root.parent && this.root.parent.remove(this.root); this.mesh.geometry.dispose(); this.line && this.line.geometry.dispose(); if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } if (this.chest) { this.chest.material.map.dispose(); this.chest.material.dispose(); } this.mesh.skeleton.dispose(); }
   face(x, z, k = 1) { const a = Math.atan2(x - this.root.position.x, z - this.root.position.z); let d = a - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.root.rotation.y += d * k; }
   handPos(out, left) { const f = this.b[left ? IX.lf : IX.rf]; this.root.updateMatrixWorld(true); return f.localToWorld(out.set(0, -.27, 0)); }
   E(n, x = 0, y = 0, z = 0) { const i = IX[n] * 3; this.eu[i] = x; this.eu[i + 1] = y; this.eu[i + 2] = z; }
