@@ -26,7 +26,7 @@ function makeScenes(A) {
   const voice = (() => {
     const bags = {}, buf = {}; let base = 0, lastSit = '', lastSitT = 0, last = '', curK = 0, curW = null, pre = 0, cur = null, pri = -1, cat = '', run = 0, on = false, tm = 0, all = null; let lt0 = 0, ldur = 1;
     const deal = c => { const l = VOICE[c]; if (!l) return null; if (!bags[c] || !bags[c].length) { const b = l.slice().sort(() => Math.random() - .5), lastL = bags[c + '#']; if (b.length > 1 && b[b.length - 1] === lastL) b.reverse(); bags[c] = b; } return bags[c][bags[c].length - 1]; };
-    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=35').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
+    const load = t => { const ac = snd.ac(), k = t[0]; if (!ac || !set.sound) return null; if (!all) all = fetch('voice.mp3?v=36').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch(() => { all = null; return null; });
       if (!buf[k]) buf[k] = all.then(d => d && new Promise((ok, no) => ac.decodeAudioData(d.slice(k, k + t[3]), ok, no))).catch(() => { delete buf[k]; return null; }); return buf[k]; };
     const cap = (t) => { const el = $('cap'); if (!t || set.subs === false || document.body.classList.contains('auc')) { el.className = ''; return; } el.innerHTML = ''; const s = document.createElement('span'), b = document.createElement('b'); b.textContent = WHO[t[1]]; s.append(b, t[2]); el.appendChild(s); el.className = 'go ' + t[1]; };
     const stop = () => { run++; clearTimeout(tm); on = false; pri = -1; if (cur) { try { cur.stop(); } catch (e) { } cur = null; } };
@@ -44,11 +44,18 @@ function makeScenes(A) {
     // pick from a pool without repeating until the pool is used up (remembered between matches)
     const pick = k => { const l = K[k]; if (!l || !l.length) return null; let u = st.used[k] || []; if (u.length >= l.length) u = u.slice(-1); const free = l.map((_, n) => n).filter(n => !u.includes(n)), n = R(free.length ? free : l.map((_, n) => n)); u.push(n); st.used[k] = u; return [k, n]; };
     const turn = r => r && K[r[0]] && K[r[0]][r[1]];
-    const compose = (tags = []) => {
+    const compose = (tags = [], calm = false) => {
       const q = [], add = r => { if (r) q.push(r); }, known = st.seen.filter(c => K['cb.' + c]); let x = Math.random();
       // talk about the match itself a good chunk of the time
       // cricket yarns about old legends, and what they'd do as captain (used once those lines are recorded)
       // strategy chain for the moment in the match: opener + plan + reason or pushback + sign-off, each piece swappable
+      // deep chat, six parts: hook + observation, the other agrees or pushes back + backs it up with a story, a prediction, a sign-off.
+      // the full six only in calm moments (start of an over); mid-over it's the middle three or four so it isn't cut every ball
+      const obs = tags.filter(t => K['xo.' + t + '.m']);
+      if (obs.length && Math.random() < (calm ? .55 : .24)) { const tg = R(obs), a = Math.random() < .5 ? 'm' : 'h', b = other(a), br = Math.random() < .55 ? 'a' : 'p';
+        if (calm) { add(pick('xh.' + a)); add(pick('xo.' + tg + '.' + a)); add(pick('xr.' + br + '.' + b)); add(pick('xe.' + br + '.' + b)); const pk = Dir.pred && Dir.pred(a); if (pk) add(pick(pk)); add(pick('xf.' + R([a, b]))); }
+        else { if (Math.random() < .4) add(pick('xh.' + a)); add(pick('xo.' + tg + '.' + a)); add(pick('xr.' + br + '.' + b)); if (Math.random() < .6) add(pick('xe.' + br + '.' + b)); }
+        return q; }
       const sit = tags.filter(t => K['sa.' + t + '.m']);
       const fresh = sit.filter(t => t !== lastSit || Date.now() - lastSitT > 60000); if (fresh.length && Math.random() < .42) { const tg = R(fresh); lastSit = tg; lastSitT = Date.now(); const a = Math.random() < .5 ? 'm' : 'h', b = other(a); add(pick('sa.' + tg + '.' + a)); add(pick('sb.' + tg + '.' + b)); if (Math.random() < .85) add(pick('sc.' + a)); if (Math.random() < .7) add(pick('sd.' + b)); return q; }
       if (K['lg.m'] && Math.random() < .3) { const a = Math.random() < .55 ? 'm' : 'h', b = other(a); add(pick('lg.' + a)); add(pick('lgr.' + b)); if (Math.random() < .55) add(pick('lgx.' + a)); return q; }
@@ -74,7 +81,7 @@ function makeScenes(A) {
       stop: () => { if (on && cat === 'chat') cutAt(); stop(); cap(null); }, talking: () => on, cat: () => on ? cat : '',
       // carry on the chat if nobody is talking
       chat(o = {}) { if (!set.voice || on || (o.p !== undefined && Math.random() > o.p)) return false;
-        if (!st.cur) st.cur = Math.random() < .16 && S.length ? { s: 1, k: 0 } : { q: compose(o.tags), k: 0 };
+        if (!st.cur) st.cur = Math.random() < .16 && S.length ? { s: 1, k: 0 } : { q: compose(o.tags, o.calm), k: 0 };
         let l = lines(st.cur); if (!l.length) { st.cur = null; return false; } if ((st.cur.k || 0) >= l.length) { finish(); return false; } base = Math.min(st.cur.k || 0, l.length - 1); l = l.slice(base); let turns = l; pre = 0;
         if (st.cur.cut) { const r = Math.random() < .25 && deal('resume'); if (r) { bags.resume.pop(); turns = [...r, ...l]; pre = r.length; } st.cur.cut = 0; }
         keep(); pri = 0; cat = 'chat'; play(turns, finish); return true; },
@@ -95,7 +102,8 @@ function makeScenes(A) {
           if (c === 'toss') q.push(pick('tz.' + a)); else { const day = (W.lightName || 'night') !== 'night', wl = s => { let r = pick('wel.' + s); if (day && /tonight/.test(turn(r)[2])) r = pick('wel.' + s); return r; }; q.push(wl(a)); if (Math.random() < .55) q.push(wl(b)); if (o.ts) q.push(pick(o.ts + '.' + R([a, b]))); const sk = Object.keys(K).find(k => k.startsWith('sky.' + (W.lightName || 'night') + '.')); if (sk) q.push(pick(sk)); }
           const turns = q.map(turn).filter(Boolean); if (turns.length) { start(turns, p, c); play(turns); return true; } }
         const l = deal(c); if (!l) return false; bags[c].pop(); bags[c + '#'] = l;
-        const cut = on && cat === 'chat' && p >= 2 && Math.random() < .3; let turns = l; if (cut) { const h = deal('hang'); if (h) { bags.hang.pop(); turns = [...h, ...l]; } }
+        // a big moment that cuts into a chat always gets a quick reaction first, matched to what happened
+        const cut = on && cat === 'chat' && p >= 2; let turns = l; if (cut) { const hk = /^(six|six2|sky|car|smash)$/.test(c) ? 'hang6' : /^(four|four2|edge4)$/.test(c) ? 'hang4' : /^(caught|bowled|lbw|runout|hat|hat3|hatx|duck)$/.test(c) ? 'hangw' : 'hang', h = deal(hk) || deal('hang'); if (h) { (bags[hk] && bags[hk].length ? bags[hk] : bags.hang).pop(); turns = [...h, ...l]; } }
         start(turns, p, c); play(turns); const n = deal(c); if (n) load(n[0]); return true;
       }
     };
@@ -154,6 +162,44 @@ function makeScenes(A) {
     entry() { let a; return { id: 'entry', dur: 4.6, say: ['entry', 1, 3], start() { const i = A.ctx(), q = CK.TEAMS[i.bat]; clearField(); ump.root.visible = false; W.ball.visible = false; W.moodT = .2; W.mood = .5; W.phones = 1; W.cheer = .9; a = put(actor(i.bat, G.entry, 'bat'), 1, 50, PI, 'walkProud'); snd.roar(true); snd.claps(8); W.screen({ big: CK.nick(q.players[G.entry]).toUpperCase(), bg: q.main, fg: q.ink }); }, tick(t) { const z = 50 - t * 1.55; a.root.position.z = z; const k = sm((t - 2.4) / .4); if (k < .5) setCam([1.5, 1.2 + t * .08, z - F(5.2, 4.2)], [1, F(1.55, 1.3), z], F(40, 32), true); else setCam([.3, 1.75, z + F(4.4, 3.8)], [1, F(1.75, 1.5), z - 4], F(44, 34), true); }, end() { W.phones = 0; W.moodT = 1; } }; },
     car() { let p, hit = false; return { id: 'car', dur: 3.4, say: ['car', 1, 3], start() { clearField(); ump.root.visible = false; p = park(); p.cr.visible = false; p.hl.forEach(h => h.visible = false); W.ball.visible = true; W.trailOn = true; W.trailScale = 2; W.power(0xff8a1f); }, tick(t) { const k = clamp(t / .95, 0, 1), y = 1.0; if (k < 1) W.ball.position.set(mix(.5, 0, k), mix(15, y, k * k), 195 + mix(-16, .75, k)); else { if (!hit) { hit = true; p.cr.visible = true; snd.smash(); W.trailOn = false; W.tp.length = 0; } W.ball.visible = false; const on = Math.sin(t * 16) > 0; p.hl.forEach(h => h.visible = on); if (Math.floor(t * 2.6) !== p.beep) { p.beep = Math.floor(t * 2.6); snd.horn(); } } const sh = hit ? Math.max(0, .12 - (t - .95) * .3) : 0; setCam([3.0 + rnd(-sh, sh), 1.9 + rnd(-sh, sh), 201.4], [0, F(1.9, 1.5), 195], F(mix(54, 46, sm(t / 3)), 40), true); }, end() { W.power(0); } }; },
     trophy(win) { let c, a; return { id: 'trophy', dur: 5.4, say: ['trophy', 1], start() { clearField(); ump.root.visible = false; W.ball.visible = false; const tm = CK.TEAMS[win]; a = put(actor(win, tm.cap, 'bowl'), 0, 0, 0, 'lift'); let n = 0; tm.players.forEach((_, k) => { if (k === tm.cap || n > 6) return; const s = n % 2 ? 1 : -1, r = Math.floor(n / 2); put(actor(win, k, 'field'), s * (.95 + r * .62), -.35 - r * .5, -s * .25, 'celebrate'); n++; }); c = cup(); W.cheer = 1.2; this.b = 0; snd.roar(true); snd.dhol(4); }, tick(t) { W.cheer = Math.max(W.cheer, .8); a.root.updateMatrixWorld(true); const h = a.handPos(new V3()), l = a.handPos(new V3(), true); c.g.position.set((h.x + l.x) / 2, (h.y + l.y) / 2 + .02, (h.z + l.z) / 2 + .03); if (t > this.b) { this.b += 1.4; W.burst(rnd(-4, 4), 4.5, -3, .6); } orbit(0, F(1.55, 1.35), 0, mix(7, F(5.4, 5), sm(t / 4)), -.35 + t * .13, 1.35, F(46, 36)); } }; },
+    // ---- the five win celebrations (the trophy is kept for winning a final) ----
+    // 1. the winners pull out the stumps and wave them about
+    stumps(win) { let crew = [], parts; return { id: 'stumps', dur: 5, start() { clearField(); ump.root.visible = false; W.ball.visible = false; const tm = CK.TEAMS[win], z0 = -CK.STUMP_Z; parts = W.stumps[0].parts; W.stumps[0].parts.slice(3).forEach(b => b.visible = false);
+        const ids = tm.players.map((_, k) => k).filter(k => k !== tm.wk).slice(0, 7); crew = ids.map((k, n) => { const side = n % 2 ? 1 : -1, r = Math.floor(n / 2); return put(actor(win, k, 'field'), side * (.7 + r * .75) + (n === 0 ? .25 : 0), z0 + 1.1 + r * .35 + (n < 3 ? 0 : .5), PI + side * .2, n < 3 ? 'stumpUp' : 'celebrate'); });
+        W.cheer = 1.1; this.b = 0; snd.roar(true); snd.dhol(3); },
+      tick(t) { W.cheer = Math.max(W.cheer, .8); const g = W.stumps[0].g || W.stumps[0].parts[0].parent;
+        for (let k = 0; k < 3; k++) { const a = crew[k], st = parts[k]; if (!a || !st) continue; a.root.updateMatrixWorld(true); const h = a.handPos(new V3()); g.worldToLocal(h); st.position.set(h.x, h.y + .14, h.z); st.rotation.set(.15 * Math.sin(t * 6 + k), 0, .2 * Math.sin(t * 5 + k)); }
+        if (t > this.b) { this.b += 1.3; W.burst(rnd(-3, 3), 4.5, -4.5, .5); } orbit(0, 1.5, -CK.STUMP_Z + 1.4, mix(8.5, 6.2, sm(t / 4)), PI - .5 + t * .14, 1.6, F(46, 36)); },
+      end() { W.stumps[0].parts.forEach(p => p.visible = true); W.resetStumps && W.resetStumps(); } }; },
+    // 2. the dugout empties: subs and coach sprint in and everyone piles into a jumping huddle
+    rush(win) { let run = [], ring = []; return { id: 'rush', dur: 5.4, start() { clearField(); ump.root.visible = false; W.ball.visible = false; const tm = CK.TEAMS[win], n = tm.players.length;
+        ring = tm.players.map((_, k) => k).slice(0, 6).map((k, j) => { const a = j / 6 * PI * 2; return put(actor(win, k, 'field'), Math.sin(a) * 1.05, Math.cos(a) * 1.05, a + PI, 'huddle'); });
+        run = tm.players.map((_, k) => k).slice(6, 11).map((k, j) => { const a = actor(win, k, 'bowl'); put(a, -22 + j * 1.6, 24 + (j % 2) * 1.5, 0, 'run'); a.speed = 7.2; a.go = { x: Math.sin(j * 1.3) * 1.9, z: Math.cos(j * 1.3) * 1.9 }; return a; });
+        W.cheer = 1.2; this.b = 0; snd.roar(true); snd.dhol(4); },
+      tick(t, dt) { W.cheer = Math.max(W.cheer, .85); for (const a of run) { const p = a.root.position, dx = a.go.x - p.x, dz = a.go.z - p.z, d = Math.hypot(dx, dz);
+          if (d > .3) { const v = Math.min(d, 7.2 * dt); p.x += dx / d * v; p.z += dz / d * v; a.root.rotation.y = Math.atan2(dx, dz); } else if (a.clip !== 'celebrate') a.play('celebrate', {}); }
+        if (t > this.b) { this.b += 1.2; W.burst(rnd(-3, 3), 4.5, rnd(-2, 2), .6); } orbit(0, 1.1, 0, mix(14, 6.5, sm(t / 3.4)), -.7 + t * .1, mix(4.5, 2.2, sm(t / 3.4)), F(48, 38)); } }; },
+    // 3. the captain is chaired off on two teammates' shoulders
+    chair(win) { let cap, lift = [], rest = []; return { id: 'chair', dur: 5.2, start() { clearField(); ump.root.visible = false; W.ball.visible = false; const tm = CK.TEAMS[win], c = tm.cap, others = tm.players.map((_, k) => k).filter(k => k !== c);
+        lift = others.slice(0, 2).map((k, j) => put(actor(win, k, 'field'), j ? .32 : -.32, 0, PI, 'carry')); cap = put(actor(win, c, 'bowl'), 0, .05, PI, 'chaired');
+        rest = others.slice(2, 8).map((k, j) => { const s = j % 2 ? 1 : -1, r = Math.floor(j / 2); return put(actor(win, k, 'field'), s * (1.3 + r * .7), .4 + r * .45, PI - s * .25, j % 3 ? 'clap' : 'celebrate'); });
+        W.cheer = 1.2; this.b = 0; snd.roar(true); snd.dhol(4); },
+      tick(t) { W.cheer = Math.max(W.cheer, .85); const bob = Math.abs(Math.sin(t * 4)) * .06, zz = -t * .35; cap.root.position.set(0, 1.12 + bob, .05 + zz); lift.forEach((a, j) => a.root.position.set(j ? .32 : -.32, 0, zz)); rest.forEach(a => a.root.position.z -= .006);
+        if (t > this.b) { this.b += 1.3; W.burst(rnd(-3, 3), 5, -3, .5); } orbit(0, 1.7, zz, mix(8, 5.6, sm(t / 4)), PI + .35 - t * .12, 1.5, F(46, 36)); } }; },
+    // 4. handshake line: both teams walk past each other shaking hands
+    shake(win) { let A2 = [], B2 = []; return { id: 'shake', dur: 6, start() { clearField(); ump.root.visible = false; W.ball.visible = false; const los = win === G.m.a ? G.m.b : G.m.a;
+        A2 = [0, 1, 2, 3, 4, 5].map(j => put(actor(win, j, 'field'), -1.2 - j * 1.35, -.42, PI / 2, 'walkShake')); B2 = [0, 1, 2, 3, 4, 5].map(j => put(actor(los, j, 'field'), 1.2 + j * 1.35, .42, -PI / 2, 'walkShake'));
+        W.cheer = .9; snd.roar(true); },
+      tick(t, dt) { W.cheer = Math.max(W.cheer, .6); for (const a of A2) a.root.position.x += 1.3 * dt; for (const a of B2) a.root.position.x -= 1.3 * dt;
+        if (t > 4.6) for (const a of A2) if (a.clip !== 'wave') a.play('wave', {});
+        orbit(0, 1.3, 0, F(9.5, 8), PI * .5 + .95 - t * .05, 2.1, F(50, 40)); } }; },
+    // 5. lap of honour: the team walks along the boundary waving, fans up in the stands
+    lap(win) { let crew = [], f = [], a0 = PI * .72; return { id: 'lap', dur: 6, start() { clearField(); ump.root.visible = false; W.ball.visible = false; const tm = CK.TEAMS[win], r = 57.5;
+        crew = tm.players.map((_, k) => k).slice(0, 8).map((k, j) => { const an = a0 - j * .024, ac = actor(win, k, j % 2 ? 'field' : 'bowl'); put(ac, Math.sin(an) * r, Math.cos(an) * r, Math.atan2(Math.cos(an), -Math.sin(an)), j % 3 === 1 ? 'walkProud' : 'walkWave'); ac.an = an; return ac; });
+        f = getFans(); f.forEach((a, k) => { const an = a0 + .02 + (k - 2) * .02, rr = 72.25; a.mirror(false); a.at(Math.sin(an) * rr, Math.cos(an) * rr, an + PI); a.root.position.y = 2.1; a.reach = null; a.play(k % 2 ? 'celebrate' : 'cheer', {}); });
+        W.cheer = 1.1; snd.roar(true); snd.dhol(2); },
+      tick(t, dt) { W.cheer = Math.max(W.cheer, .8); const r = 57.5; for (const a of crew) { a.an += 1.3 * dt / r; a.root.position.set(Math.sin(a.an) * r, 0, Math.cos(a.an) * r); a.root.rotation.y = Math.atan2(Math.cos(a.an), -Math.sin(a.an)); }
+        const c = crew[3].an, cr = r - mix(11, 8, sm(t / 5)), ca = c + mix(.2, .15, sm(t / 5)); setCam([Math.sin(ca) * cr, mix(2.1, 1.6, sm(t / 5)), Math.cos(ca) * cr], [Math.sin(c) * (r + 2), 1.7, Math.cos(c) * (r + 2)], F(50, 40), true); } }; },
   };
 
   // ---------- beats: 20 tiny moments between balls (about two seconds, no captions) ----------
@@ -374,7 +420,9 @@ function makeScenes(A) {
       if (want) { let b = null;
         if (out) { if (Math.random() < .55) b = four(beat('w', r.out.how === 'run out' ? ['plane', 'throwup', 'knee'] : ['plane', 'knee', 'throwup', 'sky'])); if (b && b.id !== 'b-sky') L.unshift(b); else if (b) L.push(b); }
         else if (!L.length) { b = r.wide || r.noball ? four('signal', !!r.noball) : o.cls === 'six' ? four(beat('6', ['fetch', 'dugout', 'sign', 'admire'])) : o.cls === 'four' ? four(beat('4', ['rope', 'fetch', 'dugout', 'sign', 'admire'])) : r.runs > 0 ? four(beat('r', ['mid', 'throwin', 'dive', 'field', 'walkback'])) : four(beat('d', ['rub', 'glare', 'tap', 'lob', 'pat'])); if (b) L.push(b); } }
-      if (ev.match) { L.length = Math.min(L.length, 1); L.push(S.trophy(G.m.done.w || G.m.you)); if (!G.m.done.w) L.pop(); }
+      if (ev.match) { L.length = Math.min(L.length, 1); const w = G.m.done.w;
+        // the trophy only for winning a final; otherwise one of five celebrations, never the same twice in a row
+        if (w) { if (Dir.title && Dir.title(G.m)) L.push(S.trophy(w)); else { const opts = ['stumps', 'rush', 'chair', 'shake', 'lap'].filter(k => k !== Dir.lastCel), k = opts[Math.floor(Math.random() * opts.length)]; Dir.lastCel = k; L.push(S[k](w)); } } }
       else if (ev.over && !ev.innings && G.m && ({ 5: [3], 10: [6], 20: [6, 14] }[G.m.overs] || []).includes(Math.round(A.ctx().balls / 6))) L.push(S.timeout());
       else if (ev.over && !ev.innings && Math.random() < (set.scenes === 'every' ? .7 : .25)) { const dew = CK.env && CK.env.dew; L.push(Lx[beat('long', dew ? ['booth', 'drinks', 'refield', 'stretch', 'drinks', 'gauge', 'booth'] : ['booth', 'refield', 'stretch', 'drinks', 'gauge', 'booth'])]()); }
       else if (ev.over && !ev.innings && !L.length && Math.random() < .55) { const opts = ['drone', 'wave', 'ad', 'ad']; if (Dir.dogs < 1) opts.push('dog', 'dog'); const k = pick(opts); if (k === 'dog') Dir.dogs++; L.push(S[k]()); }

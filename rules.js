@@ -195,7 +195,11 @@ function simulate(p0, v0, o = {}) {
 const FIELDS = {
   attack: { n: 'Attacking', pos: [[2.4, 18.6, 'slip'], [25, 6, 'point'], [21, -9, 'cover'], [10, -21, 'mid-off'], [-10, -21, 'mid-on'], [-23, -4, 'midwicket'], [-47, 22, 'deep square'], [-20, -49, 'long-on'], [41, -33, 'deep cover']] },
   normal: { n: 'Balanced', pos: [[25, 8, 'point'], [23, -7, 'cover'], [11, -20, 'mid-off'], [-24, 0, 'midwicket'], [-18, -51, 'long-on'], [-49, -18, 'deep midwicket'], [-36, 41, 'fine leg'], [50, -14, 'deep cover'], [26, 46, 'third man']] },
-  defend: { n: 'Defensive', pos: [[19, 21, 'short third'], [24, 4, 'point'], [-21, 24, 'short fine'], [-23, -5, 'midwicket'], [47, -24, 'deep cover'], [18, -51, 'long-off'], [-18, -51, 'long-on'], [-46, -26, 'deep midwicket'], [-53, 10, 'deep square']] }
+  defend: { n: 'Defensive', pos: [[19, 21, 'short third'], [24, 4, 'point'], [-21, 24, 'short fine'], [-23, -5, 'midwicket'], [47, -24, 'deep cover'], [18, -51, 'long-off'], [-18, -51, 'long-on'], [-46, -26, 'deep midwicket'], [-53, 10, 'deep square']] },
+  offtrap: { n: 'Off-side trap', pos: [[2.4, 18.6, 'slip'], [25, 6, 'point'], [21, -9, 'cover'], [15, -16, 'extra cover'], [10, -21, 'mid-off'], [47, -24, 'deep cover'], [48, 14, 'deep point'], [26, 46, 'third man'], [-12, -21, 'mid-on']] },
+  legtrap: { n: 'Leg-side trap', pos: [[-3.6, 6.6, 'short leg'], [-25, 8, 'square leg'], [-23, -5, 'midwicket'], [-53, 10, 'deep square'], [-36, 41, 'fine leg'], [-49, -18, 'deep midwicket'], [-18, -51, 'long-on'], [25, 6, 'point'], [11, -20, 'mid-off']] },
+  death: { n: 'Death', pos: [[-36, 41, 'fine leg'], [26, 46, 'third man'], [-53, 10, 'deep square'], [-46, -26, 'deep midwicket'], [-18, -51, 'long-on'], [18, -51, 'long-off'], [47, -24, 'deep cover'], [24, 4, 'point'], [-24, 0, 'midwicket']] },
+  web: { n: 'Spin web', pos: [[2.4, 18.6, 'slip'], [3.6, 6.6, 'silly point'], [-3.6, 6.6, 'short leg'], [-2.6, 12, 'leg slip'], [21, -9, 'cover'], [10, -21, 'mid-off'], [-10, -21, 'mid-on'], [-23, -4, 'midwicket'], [-49, -18, 'deep midwicket']] }
 };
 function fieldSetup(name, side, spin) {
   return FIELDS[name].pos.map(([x, z, n]) => ({ x: (n === 'slip' && spin ? 1.5 : x) * side, z: n === 'slip' && spin ? 12.6 : z, n }));

@@ -1,4 +1,4 @@
-const BUILD = { v: 35, name: 'Kallis', date: '15 Dec 2026' }; // the GitHub build fills this in
+const BUILD = { v: 36, name: 'Ponting', date: '17 Dec 2026' }; // the GitHub build fills this in
 (() => {
 const T = THREE, $ = id => document.getElementById(id), V3 = T.Vector3, clamp = CK.clamp, rnd = CK.rnd, PI = Math.PI;
 const LEAD = .15;                                   // ideal swipe lands this many seconds before contact
@@ -46,7 +46,7 @@ const snd = (() => {
   const burst = (f, q, dur, vol, type = 'bandpass') => { if (!ac || !set.sound) return; const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter(); s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); s.connect(fl).connect(g).connect(master); s.start(0, Math.random()); s.stop(ac.currentTime + dur); };
   const tone = (f, f2, dur, vol, type = 'sine') => { if (!ac || !set.sound) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur); o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + dur); };
   // recorded crowd (crowd.mp3): looping beds plus one-shot reactions. Until it loads, the noise crowd above stands in.
-  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=35').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
+  const loadCrowd = () => { if (typeof CROWD === 'undefined') return; fetch('crowd.mp3?v=36').then(r => r.arrayBuffer()).then(async ab => { const out = {}; for (const [k, [o, n]] of Object.entries(CROWD)) out[k] = await ac.decodeAudioData(ab.slice(o, o + n)); CB = out;
       for (const k of ['bed', 'hype', 'rain']) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = CB[k]; src.loop = true; src.loopStart = .06; src.loopEnd = CB[k].duration - .06; g.gain.value = 0; src.connect(g).connect(master); src.start(0, Math.random() * (CB[k].duration - 1)); beds[k] = g; } }).catch(() => { }); };
   const shot = (k, v = 1) => { if (!CB || !CB[k] || !set.sound) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = CB[k]; g.gain.value = v; s.connect(g).connect(master); s.start(); return true; };
   return {
@@ -129,7 +129,7 @@ function prep(keep) {
   const bwl = G.bwl = actor(i.bowl, i.bowler, 'bowl'); bwl.lefty = bo.hand === 'L'; G.wd = (i.bowler * 7 + CK.TEAMS[i.bowl].players[i.bowler].n.length) % 2 ? 0 : G.spin ? 1.6 : 2.6; bwl.mirror(bo.hand === 'L').at(bx, (G.spin ? -14.6 : -23) - G.wd, 0); bwl.spin = G.spin; bwl.play('stand', {});
   const wkIdx = CK.TEAMS[i.bowl].wk, wk = G.wk = actor(i.bowl, wkIdx, 'keep'); wk.at(.35 * s, G.spin ? 11.5 : 19.5, PI); wk.reach = null; wk.play('crouch', {}); wk.root.visible = !(G.ub && G.spin);   // a keeper standing up would hide the ball from you
   G.F = []; const names = CK.TEAMS[i.bowl].players.map((_, k) => k).filter(k => k !== i.bowler && k !== wkIdx);
-  if (!G.nets) CK.fieldSetup(G.ub ? G.aiFld : G.fld, s, G.spin).forEach((p, k) => { const a = actor(i.bowl, names[k], 'field'); a.mirror(false).at(p.x, p.z); a.face(0, CK.CZ); a.k = 16; a.reach = null; a.play('stand', {}); G.F.push({ a, x: p.x, z: p.z, hx: p.x, hz: p.z, react: p.n === 'slip' ? .24 : .33, sp: 6.6, idx: names[k], n: p.n }); });
+  if (!G.nets) (G.ub ? adjustField(CK.fieldSetup(G.aiFld, s, G.spin), s) : CK.fieldSetup(G.fld, s, G.spin)).forEach((p, k) => { const a = actor(i.bowl, names[k], 'field'); a.mirror(false).at(p.x, p.z); a.face(0, CK.CZ); a.k = 16; a.reach = null; a.play('stand', {}); G.F.push({ a, x: p.x, z: p.z, hx: p.x, hz: p.z, react: p.n === 'slip' ? .24 : .33, sp: 6.6, idx: names[k], n: p.n }); });
   G.F.push({ a: bwl, x: bx, z: -6.6, hx: bx, hz: -6.6, react: .5, sp: 5.4, idx: i.bowler, bowler: true, skip: !!G.nets }); G.F.push({ a: wk, x: .35 * s, z: wk.root.position.z, hx: 0, hz: wk.root.position.z, react: .28, sp: 5.6, idx: wkIdx, keeper: true, skip: !!G.nets });
   ump.at(0, -12.4, 0).play('umpire', {}); ump.root.visible = G.ub;
   G.ball = null; G.act = null; G.out = null; G.segs = null; G.plan = null; G.aiAct = null; G.throw = null; G.queue = null; G.qLate = false; G.caught = false; G.taken = false; G.runN = 0;
@@ -208,7 +208,7 @@ function batCam(cut) {
 function bowlUI() {
   const ds = G.ds = CK.deliveries(G.bo, G.side); if (G.del >= ds.length) G.del = 0;
   $('dels').innerHTML = ds.map((d, k) => `<button data-k="${k}" class="${k === G.del ? 'on' : ''}">${d.n}</button>`).join('');
-  for (const b of $('flds').children) b.classList.toggle('on', b.dataset.f === G.fld);
+  for (const b of $('flds').children) b.classList.toggle('on', b.dataset.f === G.fld); { const fl = $('flds'), ob = fl.querySelector('.on'); if (ob) fl.scrollLeft = Math.max(0, ob.offsetLeft - fl.offsetLeft - fl.clientWidth / 2 + ob.offsetWidth / 2); }
 }
 function aimMarks() {
   const d = G.ds[G.del]; W.mark.visible = W.line.visible = true; W.mark.position.set(G.tgt.x, .03, G.tgt.z);
@@ -313,6 +313,7 @@ function planHit(p0, v, pw) {
     if (pw === 'heli' || pw === 'moon') Object.assign(o, { sub: `${PW[pw].n}! Out of the stadium`, at: at(119).t, end: at(119).t + 2.4 });
     else if (pw === 'stand') { const q = S[S.length - 1]; G.smash = { t: q.t, x: q.x, y: q.y, z: q.z }; Object.assign(o, { sub: 'Stand Breaker! Board smashed', at: q.t + .6, end: q.t + 3 }); }
     else o.sub = '360! Nobody near it'; }
+  { const P = segs[0].sim.s, q = P.find(a => Math.hypot(a.x, a.z - CK.CZ) > 14) || P[P.length - 1], dx = q.x * G.side, dz = q.z - CK.CZ; o.dir = Math.abs(dx) < Math.abs(dz) * .32 && dz < 0 ? 'str' : dx > 0 ? 'off' : 'leg'; }
   powerUI(); if (o.res && G.nb) { o.res.noball = true; o.sub = (o.sub ? o.sub + ', ' : '') + 'no ball, free hit next'; } G.out = o;
   // camera
   const fwd = v.z <= 2; const base = fwd ? [0, 6, 20] : [0, 6.5, -19]; G.cam = { base, cut: G.ub !== fwd, v0: Math.hypot(v.x, v.z) };
@@ -362,6 +363,7 @@ function announce() {
   else if (o.cls === 'out') { W.cheer = yours ? .35 : 1; yours && !G.nets ? snd.groan() : snd.wkt(); W.board('OUT!   OUT!', '#ff5a3c', '#fff'); ump.play('sigOut', {}); for (const f of G.F) if (!f.keeper || G.kind !== 'lbw') f.a.reach = null, f.a.play('celebrate', {}); if (G.kind !== 'power') G.st.play('batIdle', {}); if (o.res && o.res.out && o.res.out.how === 'run out') { W.breakStumps(G.throw.end > 0 ? 1 : 0, 0, 1); snd.stumps(); } }
   else if (o.res && o.res.wide) ump.play('sigWide', {});
   if (big) W.screen({ big: o.text, sub: o.sub, bg: o.cls === 'out' ? '#d7361a' : tm.main, fg: o.cls === 'out' ? '#fff' : tm.ink });
+  if (o.res && o.dir && o.res.bat && o.res.runs > 0 && !o.res.out) { const z = G.m.zl || (G.m.zl = []); z.push({ inn: G.m.cur, d: o.dir, r: o.res.runs, b: o.cls === 'six' || o.cls === 'four' }); if (z.length > 40) z.shift(); }
   if (o.res) { talk(o); const home = (yours && (o.cls === 'six' || o.cls === 'four')) || (!yours && o.cls === 'out'); if (home && Math.random() < .7) setTimeout(() => snd.dhol(2), 500); if (yours && o.cls === 'out') snd.hush(2.4); }
   if (!G.nets) { store.set('save', G.m); if (G.m.done && G.m.season) Lg.record(G.m); }
 }
@@ -373,6 +375,27 @@ function predOver() {
   const t = Math.random() < .4 ? 'wk' : Math.random() < .67 ? 'bd' : 'dot', w = Math.random() < .5 ? 'm' : 'h';
   if (Dir.voice.line('pr.' + t + '.' + w, { pri: .5 })) G.pred = { t, w, r: 0, inn: G.m.cur };
 }
+// where the batting side has been scoring lately: 'leg', 'off', 'deep' (lots in the air to the rope) or null
+function zoneBias() { const z = (G.m && G.m.zl || []).filter(x => x.inn === G.m.cur).slice(-12); if (z.length < 5) return null; const sum = d => z.filter(x => x.d === d).reduce((s, x) => s + x.r, 0), tot = z.reduce((s, x) => s + x.r, 0), L = sum('leg'), O = sum('off'), B = z.filter(x => x.b).length;
+  return L >= tot * .62 ? 'leg' : O >= tot * .62 ? 'off' : B >= z.length * .55 ? 'deep' : null; }
+// the AI captain's field for this over: base plan from the match situation, then moves fielders to where you've been scoring
+function aiField(i) { const tot = G.m.overs * 6, bl = ballsLeft(), bo = CK.TEAMS[i.bowl].players[i.bowler], spin = bo && bo.bowl && bo.bowl.k !== 'fast';
+  let f = i.runs > 11 * (i.balls / 6 + .01) ? 'defend' : i.balls === 0 || i.wk >= 4 ? 'attack' : 'normal';
+  if (bl <= Math.max(6, tot * .2) && i.balls > 0) f = 'death'; else if (spin && f === 'attack' && Math.random() < .5) f = 'web';
+  const zb = zoneBias(), lv = set.bowl || 5; G.aiAdj = null;
+  if (zb && i.bat === G.m.you && !PVP() && Math.random() < .35 + lv * .07) { if (zb === 'deep') f = 'death'; else { if (zb === 'off' && f !== 'death' && f !== 'web' && Math.random() < .4) f = 'offtrap'; G.aiAdj = { z: zb, n: lv >= 7 ? 3 : lv >= 4 ? 2 : 1 }; } G.aiNote = zb; } else G.aiNote = null;
+  return f; }
+// fielders the AI moves into your favourite area (right-hander's coordinates; mirrored for left-handers)
+const ADJ = { leg: [[-49, -18, 'deep midwicket'], [-53, 10, 'deep square'], [-25, 2, 'midwicket']], off: [[47, -24, 'deep cover'], [48, 14, 'deep point'], [22, -6, 'cover']] };
+function adjustField(pos, s) { const a = G.aiAdj; if (!a) return pos; const want = ADJ[a.z].filter(([x, z]) => !pos.some(p => Math.hypot(p.x - x * s, p.z - z) < 9)).slice(0, a.n); if (!want.length) { G.aiAdj = null; return pos; }
+  // take fielders from the side he isn't using (never the slip or close catchers)
+  const away = pos.map((p, k) => ({ p, k })).filter(({ p }) => (a.z === 'leg' ? p.x * s > 4 : p.x * s < -4) && !['slip', 'silly point', 'short leg', 'leg slip'].includes(p.n)).sort((u, v) => Math.abs(v.p.x) - Math.abs(u.p.x));
+  want.forEach(([x, z, n], j) => { const t = away[j]; if (t) pos[t.k] = { x: x * s, z, n }; }); G.aiAdj.moved = want.slice(0, Math.min(want.length, away.length)).map(w => w[2]); return pos; }
+function fieldNote() { const a = G.aiAdj, el = $('ftoast'); if (!el || !G.ub || G.nets) return; const nm = CK.FIELDS[G.aiFld] && CK.FIELDS[G.aiFld].n;
+  if (a && a.moved && a.moved.length) { el.innerHTML = `Field change<small>${a.moved.join(', ')} moved</small>`; const w = Math.random() < .5 ? 'm' : 'h'; setTimeout(() => Dir.voice.line('fc.' + a.z + '.' + w, { pri: .7 }), 700); }
+  else if (G.aiNote === 'deep' && G.aiFld === 'death') { el.innerHTML = `Field change<small>Everyone back on the rope</small>`; const w = Math.random() < .5 ? 'm' : 'h'; setTimeout(() => Dir.voice.line('fc.deep.' + w, { pri: .7 }), 700); }
+  else if (['offtrap', 'web', 'death', 'legtrap'].includes(G.aiFld) && G.lastAiF !== G.aiFld) el.innerHTML = `Field<small>${nm}</small>`; else return;
+  G.lastAiF = G.aiFld; el.classList.add('on'); clearTimeout(fieldNote.t); fieldNote.t = setTimeout(() => el.classList.remove('on'), 2800); }
 function predCheck(r) { const p = G.pred; if (!p || p.inn !== G.m.cur) return; p.r += (r.runs || 0) + (r.wide || r.noball ? 1 : 0); if ((p.t === 'wk' && r.out) || (p.t === 'bd' && (r.four || r.six))) { G.pred = null; G.predQ = ['py.' + p.w]; } else if (p.t === 'dot' && (r.four || r.six)) { G.pred = null; G.predQ = ['pn.' + (p.w === 'm' ? 'h' : 'm')]; } }
 // lower-third card as a batter walks off: how out, runs, balls, boundaries, strike rate
 function showOut(idx) {
@@ -405,7 +428,9 @@ function chatTags() {
   if (i.balls < 6) t.push('start'); if (ballsLeft() <= 6) t.push('death'); if (G.m.cur === 1) { t.push('chase'); if (CK.env && CK.env.dew) t.push('dew'); }
   if (o.length >= 3) t.push(r >= o.length * 1.8 ? 'bat' : w || r <= o.length * .7 ? 'bowl' : 'even'); else t.push('even');
   const tot = G.m.overs * 6, bl = ballsLeft(), nd = need(); t.push(i.balls < tot * .3 ? 'pp' : bl > Math.max(6, tot * .25) ? 'mid' : 'dth'); if (nd != null && bl > 0 && nd / bl > 1.6) t.push('hard'); if (i.wk >= 3 && i.runs < i.balls * 1.15) t.push('col');
-  const bo = i.bowler >= 0 && CK.TEAMS[i.bowl].players[i.bowler]; if (bo && bo.bowl && bo.bowl.k !== 'fast') t.push('spin'); return t;
+  const bo = i.bowler >= 0 && CK.TEAMS[i.bowl].players[i.bowler]; if (bo && bo.bowl) t.push(bo.bowl.k !== 'fast' ? 'spin' : 'pace');
+  const sp = CK.TEAMS[i.bat].players[i.st], sb = i.b[i.st]; if (sp && sp.hand === 'L') t.push('lhb'); if (sb && (sb.b >= 14 || sb.r >= 25)) t.push('set'); else if (sb && sb.b < 3 && i.balls > 6) t.push('new'); if (i.wk >= 7) t.push('tail');
+  const zb = zoneBias(); if (zb === 'leg' || zb === 'off') t.push(zb === 'leg' ? 'legs' : 'offs'); if (nd != null && bl > 0 && nd / bl < 1 && !t.includes('hard')) t.push('easy'); return t;
 }
 function overTalk() {
   const i = I(), say = Dir.voice.say; if (ballsLeft() === 6) return say('last', { pri: 3 });
@@ -427,7 +452,7 @@ function newOver() {
   if (PV.on && !(PV.co && PV.host)) return pvWaitBowler();
   // AI captain: save the best bowlers for the end, attack early wickets
   const left = G.m.overs - Math.floor(i.balls / 6), P = CK.TEAMS[i.bowl].players, star = op.find(k => powerOf(i.bowl, k, 'bowl')); op.sort((a, b) => P[b].bowl.acc - P[a].bowl.acc); const idx = left <= op.length && left <= 2 ? op[0] : CK.pick(op.slice(left > 3 ? 0 : 1).length ? op.slice(left > 3 ? 0 : 1) : op);
-  CK.setBowler(G.m, star !== undefined && (left <= 2 || rnd() < .4) ? star : idx); if (PV.co) Net.send({ t: 'bowler', s: PV.seq, k: i.bowler }); G.aiFld = i.runs > 11 * (i.balls / 6 + .01) ? 'defend' : i.balls === 0 || i.wk >= 4 ? 'attack' : 'normal'; $('hud').classList.remove('hid'); prep();
+  CK.setBowler(G.m, star !== undefined && (left <= 2 || rnd() < .4) ? star : idx); if (PV.co) Net.send({ t: 'bowler', s: PV.seq, k: i.bowler }); G.aiFld = aiField(i); $('hud').classList.remove('hid'); prep(); fieldNote();
   if (i.balls) toast(CK.TEAMS[i.bowl].players[i.bowler].n + ' to bowl');
 }
 function toast(t) { const e = $('tim'); e.textContent = t; e.style.fontSize = t.length > 16 ? '22px' : ''; e.style.color = '#fff'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
@@ -544,6 +569,9 @@ function menuScene(dt) {
 }
 
 const Dir = makeScenes({ opp: () => G.m && G.m.ai || set.opp, my: () => G.m && G.m.you || set.team, G, W, scene, R, setCam, actor, clearField, ump, snd, set, pool, ctx, I });
+// a final (league, knockout, round robin, Legends Cup or friends' tournament) ends with the trophy
+Dir.title = m => Lg.isFinal(m) || !!(PV.on && PV.tour && PV.tourI != null && (PV.tour.fx[PV.tourI] || {}).st === 'Final');
+Dir.pred = w => { if (!G.m || G.m.done || G.pred || ballsLeft() < 4) return null; const t = Math.random() < .4 ? 'wk' : Math.random() < .67 ? 'bd' : 'dot'; G.pred = { t, w, r: 0, inn: G.m.cur }; return 'pr.' + t + '.' + w; };
 const aura = new T.Sprite(new T.SpriteMaterial({ map: W.glowTex, color: 0xff8a1f, blending: T.AdditiveBlending, depthWrite: false, opacity: .6 })); aura.scale.set(2.7, 3, 1); aura.visible = false; scene.add(aura);
 // ---------- HUD ----------
 function hud() {
@@ -751,7 +779,7 @@ function step(rdt) {
   W.update(dt);
   { const p = G.phase, want = G.paused ? 0 : p === 'runup' ? .75 * Math.pow(clamp(G.t / (G.run || 2), 0, 1), 2) : p === 'flight' ? .8 : 0; G.tens = (G.tens || 0) + (want - (G.tens || 0)) * Math.min(1, rdt * (want > (G.tens || 0) ? 5 : 2)); snd.crowd(W.cheer + G.tens * (clutch() ? 1.4 : 1)); snd.music(); }
   // the commentators fill any quiet moment during a match
-  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight', 'remote'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if (G.predQ && G.predQ.length && (G.quiet = (G.quiet || 0) + rdt) > .35) { G.quiet = 0; Dir.voice.line(G.predQ.shift(), { pri: .6 }); } else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; Dir.voice.chat({ tags: chatTags() }); } }
+  if (G.m && !G.m.done && !G.nets && !G.paused && set.voice && !(Dir.cur && Dir.cur.id === 'drs') && (['wait', 'aim', 'scene', 'idle', 'after', 'flight', 'remote'].includes(G.phase) || (G.phase === 'runup' && G.t < G.run * .3))) { if (Dir.voice.talking()) G.quiet = 0; else if (G.predQ && G.predQ.length && (G.quiet = (G.quiet || 0) + rdt) > .35) { G.quiet = 0; Dir.voice.line(G.predQ.shift(), { pri: .6 }); } else if ((G.quiet = (G.quiet || 0) + rdt) > (Dir.voice.last() === 'chat' ? 3 : 1.5) + (G.phase === 'flight' ? .6 : 0)) { G.quiet = 0; const ci = I(); Dir.voice.chat({ tags: chatTags(), calm: !!(ci && ci.over && ci.over.length === 0) }); } }
   if (!G.paused && ['wait', 'aim', 'runup'].includes(G.phase) && clutch()) { G.hb = (G.hb || 0) + rdt; if (G.hb > .88) { G.hb = 0; snd.heart(); } }
   aura.visible = !!G.st && ['wait', 'aim', 'runup', 'flight'].includes(G.phase) && formOf() > 0; if (aura.visible) { aura.position.copy(G.st.root.position); aura.position.y = 1.05; aura.material.opacity = .45 + Math.sin(W.t * 6) * .12; }
   if (!G.paused) { for (const k in pool) if (pool[k].live) pool[k].update(dt); if (ump.root.visible && G.phase !== 'remote') ump.update(dt); if (G.phase === 'flight' || G.phase === 'after' || G.phase === 'remote' || (G.phase === 'runup' && G.bwl.u > -.6)) Dir.rec.grab(rdt); if (PV.on && PV.str && (PV.co ? ['wait', 'aim', 'runup', 'flight', 'after', 'review'] : ['flight', 'after', 'review']).includes(G.phase)) pvSend(rdt); }
@@ -929,6 +957,6 @@ function pvResult() {
 Net.on('msg', pvMsg); Net.on('close', pvGone);
 { const jq = new URLSearchParams(location.search).get('join'); if (jq) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]join=[^&]*/, '').replace(/^&/, '?')); setTimeout(() => pvJoin(jq), 400); } }
 Dir.tags = () => G.m ? chatTags() : [];
-window.__g = { BADGE, showOut, snd, W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
+window.__g = { BADGE, aiField, adjustField, zoneBias, fieldNote, showOut, snd, W, cam, Dir, G, step, powerUI, nod, review, prepAgain: () => prep(), render: () => present(1 / 60), MB, R, scene, userSwipe, pressBowl, tapRelease, acts, setMode, set, cam };
 requestAnimationFrame(frame);
 })();

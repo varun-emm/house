@@ -186,6 +186,6 @@ function makeLeague(A) {
     record(M, i, m) { withS(M, () => record(M.fx[i], m)); store.set('mpseason', M); },
     humans, table: M => withS(M, () => VIEW.table()), fx: M => withS(M, () => VIEW.fx()), stand: M => withS(M, () => table()), name: M => nm(M)
   };
-  return { mp: MP, stop: stopAuc, hub, current: () => S && !S.done ? { name: nm(S), text: S.au ? 'Auction in progress' : S.type === 'ko' ? S.you : `${S.you}, ${ord(table().findIndex(x => x.t === S.you) + 1)} of ${S.teams.length}` } : null, season: () => S,
+  return { mp: MP, stop: stopAuc, hub, isFinal: m => !!(S && m.season && m.season.id === S.id && (S.fx[m.season.i] || {}).st === 'Final'), current: () => S && !S.done ? { name: nm(S), text: S.au ? 'Auction in progress' : S.type === 'ko' ? S.you : `${S.you}, ${ord(table().findIndex(x => x.t === S.you) + 1)} of ${S.teams.length}` } : null, season: () => S,
     owns: m => !!(S && m && m.season && m.season.id === S.id), record(m) { if (S && m.season && m.season.id === S.id && S.fx[m.season.i]) record(S.fx[m.season.i], m); } };
 }

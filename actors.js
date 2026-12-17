@@ -332,6 +332,12 @@ const CLIPS = {
   eat(a, t) { CLIPS.stand(a, t); a.E('ra', -1.55, 0, -.3); a.E('rf', -2.05 + Math.max(0, Math.sin(t * 4)) * .25); a.E('head', .05); a.E('la', .05, 0, .2); },
   flap(a, t, dt) { CLIPS.run(a, t, dt); const w = Math.sin(t * 10) * .5; a.E('la', 0, 0, 1.4 + w); a.E('ra', 0, 0, -1.4 - w); a.E('lf', -.2); a.E('rf', -.2); },
   wave(a, t) { CLIPS.stand(a, t); a.E('ra', -2.9, 0, -.3 + Math.sin(t * 8) * .35); a.E('rf', -.35); },
+  // win celebrations
+  stumpUp(a, t) { const s = Math.abs(Math.sin(t * 6 + a.ph)); CLIPS.stand(a, t); a.ht.y = .93 + s * .12; a.E('ra', -2.95 + s * .25, 0, -.15); a.E('rf', -.1); a.E('la', -1.5, 0, .5); a.E('lf', -1.9 + s * .4); a.E('ls', .3 * s); a.E('rs', .3 * s); a.E('head', -.2); },
+  walkShake(a, t, dt) { running(a, dt, 1.4, .02); a.E('ra', -1.15 + Math.sin(t * 11) * .08, 0, .05); a.E('rf', -.35); },
+  walkWave(a, t, dt) { running(a, dt, 1.3, .02); a.E('ra', -2.75, 0, -.3 + Math.sin(t * 6 + a.ph) * .35); a.E('rf', -.3); a.E('head', -.08, .35, 0); },
+  carry(a, t) { const s = Math.sin(t * 4 + a.ph) * .5 + .5; a.ht.y = .9 + s * .04; a.E('la', -2.75, 0, .3); a.E('ra', -2.75, 0, -.3); a.E('lf', -.7); a.E('rf', -.7); a.E('ls', .25); a.E('rs', .25); a.E('lt', -.12); a.E('rt', -.12); a.E('head', -.25); },
+  chaired(a, t) { CLIPS.sit(a, t); const s = Math.abs(Math.sin(t * 5)); a.E('la', -2.8 + s * .2, 0, .5); a.E('ra', -2.6 - s * .3, 0, -.5); a.E('lf', -.2); a.E('rf', -.2); a.E('spine', -.12); a.E('head', -.3); },
   cheer(a, t) { const k = Math.sin(t * 6); a.k = 14; a.ht.set(0, .95 + Math.abs(Math.sin(t * 6)) * .08, 0); a.E('la', -2.6 + k * .6, 0, .6 + k * .3); a.E('ra', -2.6 - k * .6, 0, -.6 + k * .3); a.E('lf', -.2); a.E('rf', -.2); a.E('lt', -.15 * Math.max(0, k), 0, .08); a.E('rt', -.15 * Math.max(0, -k), 0, -.08); a.E('head', -.1, k * .15, 0); },
   spray(a, t) { a.k = 10; a.ht.set(0, .6, 0); a.E('lt', -1.25, 0, .15); a.E('rt', -1.25, 0, -.15); a.E('ls', 1.7); a.E('rs', 1.7); a.E('spine', .5); a.E('ra', -1.05, 0, -.15); a.E('rf', -.2); a.E('la', -.8, 0, .2); a.E('lf', -.9); a.E('head', .5); },
   explain(a, t) { CLIPS.stand(a, t); a.E('la', -.9 + Math.sin(t * 3) * .25, 0, .35); a.E('lf', -1.2); a.E('ra', -1.0 + Math.sin(t * 3.7 + 1) * .3, 0, -.35); a.E('rf', -1.1); a.E('head', Math.sin(t * 2.6) * .08, Math.sin(t * 1.1) * .15, 0); },
